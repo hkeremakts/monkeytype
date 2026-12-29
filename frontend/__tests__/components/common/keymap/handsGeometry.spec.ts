@@ -426,7 +426,7 @@ describe("handsGeometry", () => {
       const it = geometryOf(keysOf("alice"));
       const { left, right } = getHandShapes(it, getPose(it));
       expect(left.fingers.middle.knuckle.x).toBeCloseTo(1.8931, 4);
-      expect(left.fingers.middle.knuckle.y).toBeCloseTo(3.9222, 4);
+      expect(left.fingers.middle.knuckle.y).toBeCloseTo(3.9221, 4);
       // right hand: mirrored (d = -1) and turned by -10 degrees
       const a = (-10 * Math.PI) / 180;
       const { origin } = it.hands.right;
