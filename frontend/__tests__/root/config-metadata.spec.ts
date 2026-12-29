@@ -3,7 +3,12 @@ import { configMetadata } from "../../src/ts/config/metadata";
 import { TEST_SETTINGS_KEYS } from "../../src/ts/test/engine/test-settings";
 import { __testing } from "../../src/ts/config/testing";
 import { setConfig } from "../../src/ts/config/setters";
-import { ConfigKey, Config as ConfigType } from "@monkeytype/schemas/configs";
+import {
+  ConfigKey,
+  Config as ConfigType,
+  ConfigSchema,
+} from "@monkeytype/schemas/configs";
+import { getDefaultConfig } from "../../src/ts/constants/default-config";
 
 const { replaceConfig, getConfig } = __testing;
 
@@ -69,6 +74,32 @@ describe("ConfigMeta", () => {
       ].sort(),
     );
   });
+  it("should describe keymap fingers", () => {
+    expect(configMetadata.keymapFingers).toMatchObject({
+      key: "keymapFingers",
+      fa: { icon: "fa-keyboard" },
+      displayString: "keymap fingers",
+      changeRequiresRestart: false,
+      group: "appearance",
+      description:
+        "Shows two hands over the keymap and the finger that presses the next key. Turning this on sets keymap mode to next. Not available for steno styles.",
+      commandline: {
+        subgroup: { options: "fromSchema" },
+        alias: "keyboard",
+      },
+    });
+    const keys = Object.keys(configMetadata);
+    expect(keys.indexOf("keymapFingers")).toBe(keys.indexOf("keymapSize") + 1);
+  });
+
+  it("should accept keymapFingers in the config, off by default", () => {
+    expect(getDefaultConfig().keymapFingers).toBe(false);
+    expect(ConfigSchema.shape.keymapFingers.safeParse(true).success).toBe(true);
+    expect(ConfigSchema.shape.keymapFingers.safeParse("on").success).toBe(
+      false,
+    );
+  });
+
   describe("overrideValue", () => {
     const testCases: TestsByConfig<{
       given?: Partial<ConfigType>;
@@ -406,6 +437,35 @@ describe("ConfigMeta", () => {
           value: "minimal_numrow",
           given: { keymapMode: "off" },
           expected: { keymapMode: "static" },
+        },
+      ],
+      keymapFingers: [
+        ...(["off", "static", "react", "live", "next"] as const).map(
+          (keymapMode) => ({
+            value: true,
+            given: { keymapMode },
+            expected: { keymapFingers: true, keymapMode: "next" as const },
+          }),
+        ),
+        {
+          value: true,
+          given: { keymapFingers: true, keymapMode: "next" },
+          expected: { keymapFingers: true, keymapMode: "next" },
+        },
+        {
+          value: false,
+          given: { keymapFingers: true, keymapMode: "next" },
+          expected: { keymapFingers: false, keymapMode: "next" },
+        },
+        {
+          value: false,
+          given: { keymapFingers: true, keymapMode: "static" },
+          expected: { keymapFingers: false, keymapMode: "static" },
+        },
+        {
+          value: false,
+          given: { keymapMode: "off" },
+          expected: { keymapFingers: false, keymapMode: "off" },
         },
       ],
       keymapSize: [

@@ -456,6 +456,17 @@ describe("Config", () => {
       expect(config.minWpmCustomSpeed).toEqual(100);
     });
 
+    it("should keep the saved keymap mode when keymapFingers is on", async () => {
+      replaceConfig({});
+      await Lifecycle.applyConfig({
+        keymapFingers: true,
+        keymapMode: "static",
+      });
+      const config = getConfig();
+      expect(config.keymapFingers).toBe(true);
+      expect(config.keymapMode).toEqual("static");
+    });
+
     it("should keep the keymap off when applying keymapLayout", async () => {
       replaceConfig({});
       await Lifecycle.applyConfig({
