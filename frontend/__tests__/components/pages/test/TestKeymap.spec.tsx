@@ -21,7 +21,7 @@ vi.mock("../../../../src/ts/components/pages/test/keymap-look", async () => {
       style: getConfig.keymapStyle,
       legendStyle: "lowercase",
       shownKeys: getConfig.keymapKeys,
-      scale: 1,
+      scale: getConfig.keymapSize,
     }),
   };
 });
@@ -79,6 +79,45 @@ describe("TestKeymap hands", () => {
     expect(svgCount(container)).toBe(0);
     setConfigStore("keymapFingers", true);
     expect(svgCount(container)).toBe(1);
+  });
+});
+
+describe("TestKeymap size", () => {
+  beforeEach(() => {
+    __testing.replaceConfig({ keymapMode: "next", keymapFingers: true });
+  });
+  afterEach(() => cleanup());
+
+  /** the zoom on the widest screens, where the cap is far away */
+  function zoom(container: Element): number {
+    const keys = container.querySelector<HTMLElement>(
+      '[data-ui-element="keymap"] > div',
+    );
+    return Number(keys?.style.getPropertyValue("--kb-zoom-2xl"));
+  }
+
+  it("draws the keymap larger while the hands show", () => {
+    const { container } = render(() => <TestKeymap />);
+
+    expect(zoom(container)).toBeCloseTo(1.8);
+    setConfigStore("keymapFingers", false);
+    expect(zoom(container)).toBe(1);
+  });
+
+  it("still follows the keymap size with the hands", () => {
+    setConfigStore("keymapSize", 0.5);
+    const { container } = render(() => <TestKeymap />);
+
+    expect(zoom(container)).toBeCloseTo(0.9);
+    setConfigStore("keymapSize", 1.5);
+    expect(zoom(container)).toBeCloseTo(2.7);
+  });
+
+  it("keeps the size where the hands never show", () => {
+    setConfigStore("keymapStyle", "steno");
+    const { container } = render(() => <TestKeymap />);
+
+    expect(zoom(container)).toBe(1);
   });
 });
 

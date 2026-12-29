@@ -12,6 +12,9 @@ import { wordsHaveNumbers } from "../../../test/engine/state";
 import { type KeyFlash, Keymap } from "../../common/keymap/Keymap";
 import { getKeymapLookFromConfig } from "./keymap-look";
 
+/** how much larger the keymap is drawn with the hands: they need the room */
+const HANDS_SCALE = 1.8;
+
 /**
  * The test page's keymap: the config's look, and per keymap mode either the
  * next key ("next"), the typed keys' flashes ("react") or the
@@ -57,6 +60,7 @@ export function TestKeymap(): JSXElement {
       {(look) => (
         <Keymap
           {...look()}
+          scale={look().scale * (showHands() ? HANDS_SCALE : 1)}
           // "next" highlights digits too, so words with numbers need the row
           shownKeys={
             look().shownKeys === "minimal" &&

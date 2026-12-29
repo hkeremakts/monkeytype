@@ -82,7 +82,7 @@ describe("ConfigMeta", () => {
       changeRequiresRestart: false,
       group: "appearance",
       description:
-        "Shows two hands over the keymap and the finger that presses the next key. Turning this on sets keymap mode to next. Not available for steno styles.",
+        "Shows two hands over a larger keymap and the finger that presses the next key. Turning this on sets keymap mode to next. Not available for steno styles.",
       commandline: {
         subgroup: { options: "fromSchema" },
         alias: "keyboard",
