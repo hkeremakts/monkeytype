@@ -2,13 +2,34 @@ import { KeymapStyle } from "@monkeytype/schemas/configs";
 import { LayoutObject } from "@monkeytype/schemas/layouts";
 import { cleanup, render } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as HandsGeometryModule from "../../../../src/ts/components/common/keymap/handsGeometry";
+
+import {
+  getHandsGeometry,
+  placeKeys,
+} from "../../../../src/ts/components/common/keymap/handsGeometry";
 import {
   Keymap,
   KeymapProps,
 } from "../../../../src/ts/components/common/keymap/Keymap";
+import { convertLayoutToKeymap } from "../../../../src/ts/components/common/keymap/keymapConverter";
+import { getTheme } from "../../../../src/ts/theme/state";
 import qwertyLayout from "../../../../static/layouts/qwerty.json";
+
+// counted: typing must not place the keys and hands again
+vi.mock(
+  "../../../../src/ts/components/common/keymap/handsGeometry",
+  async (importOriginal) => {
+    const original = await importOriginal<typeof HandsGeometryModule>();
+    return {
+      ...original,
+      placeKeys: vi.fn(original.placeKeys),
+      getHandsGeometry: vi.fn(original.getHandsGeometry),
+    };
+  },
+);
 
 const look: KeymapProps = {
   layout: qwertyLayout as LayoutObject,
@@ -309,5 +330,445 @@ describe("Keymap hands", () => {
       expect(ids.length).toBeGreaterThanOrEqual(6);
       expect(new Set(ids).size).toBe(ids.length);
     });
+  });
+});
+
+function fingerGroups(container: Element): SVGGElement[] {
+  return [
+    ...container.querySelectorAll<SVGGElement>(
+      'g[data-ui-element="pressingFinger"]',
+    ),
+  ];
+}
+
+function fingerNames(container: Element): (string | null)[] {
+  return fingerGroups(container).map((it) => it.getAttribute("data-finger"));
+}
+
+function groupOf(container: Element, name: string): SVGGElement {
+  const group = fingerGroups(container).find(
+    (it) => it.getAttribute("data-finger") === name,
+  );
+  if (group === undefined) throw new Error(`no pressing finger "${name}"`);
+  return group;
+}
+
+/** the element a `url(#id)` attribute points at */
+function byUrl(root: Element, value: string | null | undefined): Element {
+  const id = /url\(["']?#([^)"']+)/.exec(value ?? "")?.[1];
+  const found = [...root.querySelectorAll("[id]")].find((it) => it.id === id);
+  if (found === undefined) throw new Error(`nothing in the svg for "${value}"`);
+  return found;
+}
+
+function numbers(value: string | null | undefined): number[] {
+  return (value?.match(/-?(\d+\.?\d*|\.\d+)(e-?\d+)?/g) ?? []).map(Number);
+}
+
+function expectNumbers(
+  value: string | null | undefined,
+  expected: number[],
+  label: string,
+): void {
+  const actual = numbers(value);
+  expect(actual.length, `${label}: "${value}"`).toBe(expected.length);
+  expected.forEach((number, i) => {
+    expect(actual[i], `${label}: number ${i} of "${value}"`).toBeCloseTo(
+      number,
+    );
+  });
+}
+
+function attributesOf(el: Element, names: string[]): string {
+  return names.map((name) => el.getAttribute(name)).join(" ");
+}
+
+/** the finger itself: the gradient stroke and the outline rect */
+function partsOf(
+  svg: Element,
+  name: string,
+): {
+  group: SVGGElement;
+  stroke: Element;
+  ring: Element;
+  gradient: Element;
+  strokeMask: Element;
+  ringMask: Element;
+} {
+  const group = groupOf(svg, name);
+  const stroke = group.querySelector('path[stroke^="url("]');
+  const ring = group.querySelector('rect[fill^="url("]');
+  if (stroke === null) {
+    throw new Error(`${name}: no path stroked with a gradient`);
+  }
+  if (ring === null) throw new Error(`${name}: no rect filled with a gradient`);
+  return {
+    group,
+    stroke,
+    ring,
+    gradient: byUrl(svg, stroke.getAttribute("stroke")),
+    strokeMask: byUrl(svg, stroke.closest("[mask]")?.getAttribute("mask")),
+    ringMask: byUrl(svg, ring.getAttribute("mask")),
+  };
+}
+
+const blackRects = (mask: Element): Element[] => [
+  ...mask.querySelectorAll('rect[fill="black"]'),
+];
+
+function colorOf(value: string): string {
+  const hex = /^#(..)(..)(..)$/.exec(value.trim());
+  if (hex !== null) {
+    return hex
+      .slice(1)
+      .map((it) => parseInt(it, 16))
+      .join();
+  }
+  return numbers(value).slice(0, 3).join();
+}
+
+/** codes of the keys filled with the main colour, in drawing order */
+function filledCodes(
+  container: Element,
+  props: Partial<KeymapProps> = {},
+): (string | undefined)[] {
+  const { layout, style, shownKeys } = { ...look, ...props };
+  const placed = placeKeys(
+    convertLayoutToKeymap(layout, {
+      keymapStyle: style,
+      showAllKeys: shownKeys === "full",
+    }),
+    shownKeys === "full",
+  );
+  const drawn = [
+    ...zoomed(container).querySelectorAll<HTMLElement>(":scope > div > div"),
+  ];
+  expect(drawn.length, "count of drawn keys").toBe(placed.length);
+  return placed
+    .filter(
+      (_, i) =>
+        colorOf(drawn[i]?.style.getPropertyValue("--keybgcolor") ?? "") ===
+        colorOf(getTheme().main),
+    )
+    .map((key) => key.code);
+}
+
+describe("Keymap pressing fingers", () => {
+  beforeEach(() => {
+    // reduced motion: no glide between keys
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it.for([undefined, ""])(
+    "rests both hands and fills no key when the next character is %j",
+    (nextCharacter) => {
+      const container = renderKeymap({ showHands: true, nextCharacter });
+
+      expect(handsOf(container)).toHaveLength(1);
+      expect(fingerGroups(container)).toHaveLength(0);
+      expect(filledCodes(container)).toEqual([]);
+    },
+  );
+
+  it.for(["é", "\uD83D", "\n", "Tab"])(
+    "rests both hands and lights no shift for %j",
+    (nextCharacter) => {
+      const container = renderKeymap({ showHands: true, nextCharacter });
+
+      expect(fingerGroups(container)).toHaveLength(0);
+      expect(filledCodes(container)).toEqual([]);
+    },
+  );
+
+  it.for(["7", "!"])(
+    "rests both hands for %s with the number row hidden",
+    (nextCharacter) => {
+      const container = renderKeymap({ showHands: true, nextCharacter });
+
+      expect(fingerGroups(container)).toHaveLength(0);
+    },
+  );
+
+  it("adds nothing without showHands", () => {
+    const unset = renderKeymap();
+    const given = renderKeymap({ nextCharacter: "T" });
+
+    expect(fingerGroups(given)).toHaveLength(0);
+    expect(given.innerHTML).toBe(unset.innerHTML);
+  });
+
+  it.for(["steno", "steno_matrix"] as KeymapStyle[])(
+    "shows no finger and fills no key for %s",
+    (style) => {
+      const props = { style, nextCharacter: "e" };
+      const container = renderKeymap({ showHands: true, ...props });
+
+      expect(fingerGroups(container)).toHaveLength(0);
+      expect(filledCodes(container, props)).toEqual([]);
+    },
+  );
+
+  it("draws one group for the finger of the next key, after layers 1 and 2", () => {
+    const svg = hands({ nextCharacter: "e" });
+    const children = [...fadedGroup(svg).children];
+
+    expect(fingerNames(svg)).toEqual(["left middle"]);
+    expect(children.map((it) => it.tagName)).toEqual(["g", "rect", "g"]);
+    expect(children[2]).toBe(groupOf(svg, "left middle"));
+  });
+
+  it("draws the character's finger first, then shift's", () => {
+    const svg = hands({ nextCharacter: "T" });
+
+    expect(fingerNames(svg)).toEqual(["left index", "right pinky"]);
+    expect(fadedGroup(svg).children).toHaveLength(4);
+  });
+
+  it("works the same with blank legends", () => {
+    const svg = hands({ nextCharacter: "T", legendStyle: "blank" });
+
+    expect(fingerNames(svg)).toEqual(["left index", "right pinky"]);
+  });
+
+  it("strokes the finger's path, reaching for the key, with its own width", () => {
+    const svg = hands({ nextCharacter: "e" });
+    const { stroke } = partsOf(svg, "left middle");
+
+    expectNumbers(
+      stroke.getAttribute("d"),
+      [2.87, 3.48, 2.9064, 1.6944, 3, 0.6],
+      "finger path",
+    );
+    expect(Number(stroke.getAttribute("stroke-width"))).toBeCloseTo(0.82);
+    expect(inherited(stroke, "stroke-linecap")).toBe("round");
+    expect(hasPaint(stroke, "fill", "none"), "not filled").toBe(true);
+  });
+
+  it("keeps the pressing fingers in layers 1 and 2, in the new pose", () => {
+    const svg = hands({ nextCharacter: "e" });
+    const { fill, outline } = layers(svg);
+    const paths = [...fill.querySelectorAll("path")];
+    const d = partsOf(svg, "left middle").stroke.getAttribute("d");
+
+    expect(paths).toHaveLength(12);
+    expect(paths.map((it) => it.getAttribute("d"))).toContain(d);
+    expect(byMaskRef(svg, outline).querySelectorAll("path")).toHaveLength(24);
+  });
+
+  it("colours the finger in the main colour, fading from tip to knuckle", () => {
+    const svg = hands({ nextCharacter: "e" });
+    const { gradient, ring } = partsOf(svg, "left middle");
+
+    expect(gradient.tagName).toBe("linearGradient");
+    expect(gradient.getAttribute("gradientUnits")).toBe("userSpaceOnUse");
+    expectNumbers(
+      attributesOf(gradient, ["x1", "y1", "x2", "y2"]),
+      [3, 0.6, 2.87, 3.48],
+      "gradient from tip to knuckle",
+    );
+    const stops = [...gradient.querySelectorAll("stop")];
+    expect(
+      stops.map((it) => parseFloat(it.getAttribute("offset") ?? "")),
+    ).toEqual([0.35, 1]);
+    expect(Number(stops[0]?.getAttribute("stop-opacity") ?? 1)).toBe(1);
+    expect(stops[1]?.getAttribute("stop-opacity")).toBe("0");
+    for (const stop of stops) {
+      expect(stop.getAttribute("stop-color")).toBe("currentColor");
+      expect(stop.closest(".text-main"), "class text-main").not.toBeNull();
+    }
+    expect(byUrl(svg, ring.getAttribute("fill"))).toBe(gradient);
+  });
+
+  it("draws the stroke at 0.4, masked by the area without the key", () => {
+    const svg = hands({ nextCharacter: "e" });
+    const { stroke, strokeMask } = partsOf(svg, "left middle");
+    const white = strokeMask.querySelector('rect[fill="white"]');
+
+    expect(stroke.closest("g[opacity]")?.getAttribute("opacity")).toBe("0.4");
+    expect(white).not.toBeNull();
+    expectArea(white as Element);
+    expectArea(strokeMask);
+    expect(strokeMask.getAttribute("maskUnits")).toBe("userSpaceOnUse");
+    expect(blackRects(strokeMask)).toHaveLength(1);
+  });
+
+  it("outlines the finger at full opacity, without the key", () => {
+    const svg = hands({ nextCharacter: "e" });
+    const { ring, ringMask, stroke } = partsOf(svg, "left middle");
+    const paths = [...ringMask.querySelectorAll("path")];
+
+    expectArea(ring);
+    expect(ring.closest("g[opacity='0.4']")).toBeNull();
+    expect(ring.getAttribute("opacity") ?? "1").toBe("1");
+    expectArea(ringMask);
+    expect(ringMask.getAttribute("maskUnits")).toBe("userSpaceOnUse");
+    expect(paths.map((it) => it.getAttribute("d"))).toEqual([
+      stroke.getAttribute("d"),
+      stroke.getAttribute("d"),
+    ]);
+    expect(Number(paths[0]?.getAttribute("stroke-width"))).toBeCloseTo(0.89);
+    expect(Number(paths[1]?.getAttribute("stroke-width"))).toBeCloseTo(0.75);
+    expect(paths.map((it) => it.getAttribute("stroke"))).toEqual([
+      "white",
+      "black",
+    ]);
+    expect(blackRects(ringMask)).toHaveLength(1);
+  });
+
+  it("cuts a rounded box 0.0625 inside the pressed key out of both masks", () => {
+    const svg = hands({ nextCharacter: "e" });
+    const { strokeMask, ringMask } = partsOf(svg, "left middle");
+
+    for (const mask of [strokeMask, ringMask]) {
+      const [hole] = blackRects(mask) as [Element];
+      expectNumbers(
+        attributesOf(hole, ["x", "y", "width", "height", "rx"]),
+        [2.5625, 0.0625, 0.875, 0.875, 0.15],
+        "hole",
+      );
+    }
+  });
+
+  it("turns the hole with the key", () => {
+    const svg = hands({ style: "alice", nextCharacter: "b" });
+    const { strokeMask } = partsOf(svg, "left index");
+    const [hole] = blackRects(strokeMask) as [Element];
+    const rows = convertLayoutToKeymap(look.layout, {
+      keymapStyle: "alice",
+      showAllKeys: false,
+    });
+    const key = placeKeys(rows, false).find((it) => it.code === "KeyB");
+
+    expect(hole.getAttribute("transform")).toMatch(/^rotate\(/);
+    expectNumbers(
+      hole.getAttribute("transform"),
+      [key?.rotation ?? NaN, 4.95, 3.35],
+      "rotation around the key centre",
+    );
+  });
+
+  it("shows an arrow on the tip when the shift key is not drawn", () => {
+    const svg = hands({ nextCharacter: "T" });
+    const arrows = [...svg.querySelectorAll('[data-ui-element="shiftArrow"]')];
+    const { group, strokeMask, ringMask } = partsOf(svg, "right pinky");
+    const [arrow] = arrows as [Element];
+
+    expect(arrows).toHaveLength(1);
+    expect(group.contains(arrow)).toBe(true);
+    expect(arrow.getAttribute("d")).toBe("M0 -1.1L1.1 0H.5V.9H-.5V0H-1.1Z");
+    expect(arrow.getAttribute("transform")).toMatch(
+      /^translate\(.*\)\s*scale\(/,
+    );
+    expectNumbers(
+      arrow.getAttribute("transform"),
+      [12.25, 2.6, 0.2],
+      "arrow at the tip",
+    );
+    expect(hasPaint(arrow, "fill", "main"), "fill-main").toBe(true);
+    expect(hasPaint(arrow, "stroke", "main"), "stroke-main").toBe(true);
+    expect(arrow.getAttribute("stroke-width")).toBe("0.25");
+    expect(inherited(arrow, "stroke-linejoin")).toBe("round");
+    expect(blackRects(strokeMask), "no hole without a key").toHaveLength(0);
+    expect(blackRects(ringMask), "no hole without a key").toHaveLength(0);
+  });
+
+  it.for([
+    { nextCharacter: "e", filled: ["KeyE"] },
+    { nextCharacter: "T", filled: ["KeyT"] },
+  ])(
+    "fills the pressed key for $nextCharacter",
+    ({ nextCharacter, filled }) => {
+      const container = renderKeymap({ showHands: true, nextCharacter });
+
+      expect(filledCodes(container)).toEqual(filled);
+    },
+  );
+
+  it("lights a drawn shift key, with a hole and no arrow", () => {
+    const props = { shownKeys: "full" as const, nextCharacter: "T" };
+    const container = renderKeymap({ showHands: true, ...props });
+
+    expect(filledCodes(container, props)).toEqual(["KeyT", "ShiftRight"]);
+    expect(
+      container.querySelector('[data-ui-element="shiftArrow"]'),
+    ).toBeNull();
+    const [svg] = handsOf(container) as [SVGSVGElement];
+    expect(blackRects(partsOf(svg, "right pinky").strokeMask)).toHaveLength(1);
+  });
+
+  it("lights only the left shift key on the full matrix, the right hand shows the arrow", () => {
+    const props = { style: "matrix" as const, shownKeys: "full" as const };
+    const left = renderKeymap({
+      showHands: true,
+      ...props,
+      nextCharacter: "P",
+    });
+    const right = renderKeymap({
+      showHands: true,
+      ...props,
+      nextCharacter: "T",
+    });
+
+    expect(filledCodes(left, props).sort()).toEqual(["KeyP", "ShiftLeft"]);
+    expect(left.querySelector('[data-ui-element="shiftArrow"]')).toBeNull();
+    expect(filledCodes(right, props)).toEqual(["KeyT"]);
+    expect(
+      right.querySelector('[data-ui-element="shiftArrow"]'),
+    ).not.toBeNull();
+  });
+
+  it("follows the next character at once, resting the pinky and darkening shift", async () => {
+    const [next, setNext] = createSignal<string | undefined>("T");
+    const { container } = render(() => (
+      <Keymap {...look} shownKeys="full" nextCharacter={next()} showHands />
+    ));
+    const full = { shownKeys: "full" as const };
+    const [svg] = handsOf(container);
+
+    setNext("e");
+    expect(fingerNames(container)).toEqual(["left middle"]);
+    await vi.waitFor(() => {
+      expect(filledCodes(container, full)).toEqual(["KeyE"]);
+    });
+
+    setNext("e");
+    expect(fingerNames(container)).toEqual(["left middle"]);
+    expect(handsOf(container)).toEqual([svg]);
+
+    setNext(undefined);
+    expect(fingerNames(container)).toEqual([]);
+    await vi.waitFor(() => {
+      expect(filledCodes(container, full)).toEqual([]);
+    });
+  });
+
+  it("does not place the keys or hands again when only the next character changes", () => {
+    const [next, setNext] = createSignal("e");
+    render(() => <Keymap {...look} nextCharacter={next()} showHands />);
+    const placed = vi.mocked(placeKeys).mock.calls.length;
+    const measured = vi.mocked(getHandsGeometry).mock.calls.length;
+
+    setNext("T");
+    setNext(" ");
+
+    expect(vi.mocked(placeKeys).mock.calls.length).toBe(placed);
+    expect(vi.mocked(getHandsGeometry).mock.calls.length).toBe(measured);
+  });
+
+  it("shares no id between fingers or between two keymaps", () => {
+    const { container } = render(() => (
+      <>
+        <Keymap {...look} nextCharacter="T" showHands />
+        <Keymap {...look} nextCharacter="T" showHands />
+      </>
+    ));
+    const ids = [...container.querySelectorAll("svg [id]")].map((it) => it.id);
+
+    expect(fingerGroups(container)).toHaveLength(4);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });

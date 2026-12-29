@@ -7,6 +7,7 @@ import {
   getHandShapes,
   getHandsGeometry,
   getPose,
+  getPresses,
   HandsGeometry,
   PlacedKey,
   placeKeys,
@@ -471,6 +472,318 @@ describe("handsGeometry", () => {
         "shifted thumb",
       );
       expect(after.right).toEqual(before.right);
+    });
+  });
+});
+
+/** qwerty with other characters on some keys of the q row */
+function qwertyWith(changes: Record<number, string[]>): LayoutObject {
+  const layout = structuredClone(qwertyLayout as LayoutObject);
+  for (const [column, legends] of Object.entries(changes)) {
+    layout.keys.row2[Number(column)] = legends;
+  }
+  return layout;
+}
+
+function pressesOf(
+  keys: PlacedKey[],
+  character: string | undefined,
+): ReturnType<typeof getPresses> {
+  return getPresses(keys, geometryOf(keys), character);
+}
+
+/** fails every comparison when there is no press */
+const nowhere: Point = { x: NaN, y: NaN };
+
+function fingersOf(keys: PlacedKey[], character: string | undefined): string[] {
+  return pressesOf(keys, character).map(
+    (press) => `${press.hand} ${press.finger}`,
+  );
+}
+
+const fingerCodes = {
+  "left pinky": "Backquote Digit1 KeyQ KeyA KeyZ IntlBackslash",
+  "left ring": "Digit2 KeyW KeyS KeyX",
+  "left middle": "Digit3 KeyE KeyD KeyC",
+  "left index": "Digit4 Digit5 KeyR KeyT KeyF KeyG KeyV KeyB",
+  "right index": "Digit6 Digit7 KeyY KeyU KeyH KeyJ KeyN KeyM",
+  "right middle": "Digit8 KeyI KeyK Comma",
+  "right ring": "Digit9 KeyO KeyL Period",
+  "right pinky":
+    "Digit0 Minus Equal KeyP BracketLeft BracketRight Backslash Semicolon Quote Slash",
+  "right thumb": "Space",
+};
+
+/** the full keyboard, with "§" only on the key(s) of this code */
+function keysWithCharacterOn(code: string | undefined): PlacedKey[] {
+  const keys = keysOf("staggered", true, true).map((key) => ({
+    ...key,
+    legends: key.code === code ? ["§", "§", "", ""] : ["", "", "", ""],
+  }));
+  if (code !== undefined && keys.some((key) => key.code === code)) return keys;
+  const added: PlacedKey = {
+    code,
+    legends: ["§", "§", "", ""],
+    x: 3,
+    y: 1.5,
+    width: 1,
+    height: 1,
+    rotation: 0,
+    row: 1,
+  };
+  return [...keys, added];
+}
+
+describe("handsGeometry presses", () => {
+  describe("getPresses: which finger", () => {
+    it.for(
+      Object.entries(fingerCodes).flatMap(([finger, codes]) =>
+        codes.split(" ").map((code) => ({ code, finger })),
+      ),
+    )("presses $code with the $finger", ({ code, finger }) => {
+      expect(fingersOf(keysWithCharacterOn(code), "§")).toEqual([finger]);
+    });
+
+    it.for([
+      "Tab",
+      "Enter",
+      "ControlLeft",
+      "ShiftLeft",
+      "Backspace",
+      undefined,
+    ])("ignores a character on a key without a finger: %s", (code) => {
+      expect(pressesOf(keysWithCharacterOn(code), "§")).toEqual([]);
+    });
+
+    it("returns the hand, finger, centre of the key and the key", () => {
+      const keys = keysOf("staggered");
+
+      expect(pressesOf(keys, "e")).toEqual([
+        {
+          hand: "left",
+          finger: "middle",
+          target: { x: 3, y: 0.5 },
+          key: keyByCode(keys, "KeyE"),
+        },
+      ]);
+    });
+
+    it("goes by the physical key, not by the letter on it (qwertz z)", () => {
+      const keys = keysOf(
+        "staggered",
+        false,
+        false,
+        qwertzLayout as LayoutObject,
+      );
+
+      expect(fingersOf(keys, "z")).toEqual(["right index"]);
+      expect(pressesOf(keys, "z")[0]?.key?.code).toBe("KeyY");
+    });
+
+    it("types a space with Space, not with a letter key that has one", () => {
+      const keys = keysOf(
+        "staggered",
+        false,
+        false,
+        qwertyWith({ 0: [" ", " "] }),
+      );
+
+      expect(pressesOf(keys, " ")).toEqual([
+        {
+          hand: "right",
+          finger: "thumb",
+          target: { x: 6.5, y: 3.5 },
+          key: keyByCode(keys, "Space"),
+        },
+      ]);
+    });
+
+    it("takes the lowest legend index over all keys", () => {
+      const layout = qwertyWith({ 0: ["q", "u"] });
+
+      expect(fingersOf(keysOf("staggered", false, false, layout), "u")).toEqual(
+        ["right index"],
+      );
+    });
+
+    it("takes the first key in drawing order at a tie", () => {
+      const layout = qwertyWith({ 2: ["§", "§"], 6: ["§", "§"] });
+
+      expect(fingersOf(keysOf("staggered", false, false, layout), "§")).toEqual(
+        ["left middle"],
+      );
+    });
+
+    it("takes the space key nearest to the thumb on split", () => {
+      const [press] = pressesOf(keysOf("split"), " ");
+
+      expect(press?.finger).toBe("thumb");
+      expect(press?.key?.x).toBeCloseTo(9);
+      expect(press?.target.x).toBeCloseTo(9);
+    });
+
+    it("takes the B key nearest to the left index on alice", () => {
+      const [press] = pressesOf(keysOf("alice"), "b");
+
+      expect(press).toMatchObject({ hand: "left", finger: "index" });
+      expectPoint(press?.target ?? nowhere, 4.95, 3.35, "KeyB");
+    });
+  });
+
+  describe("getPresses: shift", () => {
+    it.for([
+      { character: "T", finger: "left index", shift: "right pinky" },
+      { character: "P", finger: "right pinky", shift: "left pinky" },
+    ])(
+      "adds the other hand's pinky after the finger for $character",
+      ({ character, finger, shift }) => {
+        expect(fingersOf(keysOf("staggered"), character)).toEqual([
+          finger,
+          shift,
+        ]);
+      },
+    );
+
+    it("targets 1.25 right of the last key of the shift row without a shift key", () => {
+      const press = pressesOf(keysOf("staggered"), "T")[1];
+
+      expect(press?.key).toBeUndefined();
+      expectPoint(press?.target ?? nowhere, 12.25, 2.5, "right shift spot");
+    });
+
+    it("targets 1.25 left of the first key of the shift row without a shift key", () => {
+      const press = pressesOf(keysOf("staggered"), "P")[1];
+
+      expect(press?.key).toBeUndefined();
+      expectPoint(press?.target ?? nowhere, 0.75, 2.5, "left shift spot");
+    });
+
+    it("starts the ISO shift row at IntlBackslash", () => {
+      const keys = keysOf(
+        "staggered",
+        false,
+        false,
+        qwertzLayout as LayoutObject,
+      );
+      const press = pressesOf(keys, "P")[1];
+
+      expectPoint(keyByCode(keys, "IntlBackslash"), 0.75, 2.5, "IntlBackslash");
+      expect(press?.key).toBeUndefined();
+      expectPoint(press?.target ?? nowhere, -0.5, 2.5, "left shift spot");
+    });
+
+    it.for([
+      { character: "T", code: "ShiftRight", x: 13.625 },
+      { character: "P", code: "ShiftLeft", x: 1.125 },
+    ])("targets the drawn $code for $character", ({ character, code, x }) => {
+      const keys = keysOf("staggered", true, true);
+      const press = pressesOf(keys, character)[1];
+
+      expect(press?.key).toEqual(keyByCode(keys, code));
+      expectPoint(press?.target ?? nowhere, x, 3.5, code);
+    });
+
+    it("has a left shift key but no right one on the full matrix", () => {
+      const keys = keysOf("matrix", true, true);
+
+      expect(pressesOf(keys, "P")[1]?.key?.code).toBe("ShiftLeft");
+      expect(pressesOf(keys, "T")[1]?.finger).toBe("pinky");
+      expect(pressesOf(keys, "T")[1]?.key).toBeUndefined();
+    });
+
+    it("needs shift for legend index 3, not for index 2 (AltGr)", () => {
+      const layout = qwertyWith({ 2: ["e", "E", "€", "¢"] });
+      const keys = keysOf("staggered", false, false, layout);
+
+      expect(fingersOf(keys, "€")).toEqual(["left middle"]);
+      expect(fingersOf(keys, "¢")).toEqual(["left middle", "right pinky"]);
+    });
+
+    it("needs no shift on a layout with one legend per key", () => {
+      const layout = qwertyWith({ 2: ["ä", "ä", "", ""] });
+      const keys = keysOf("staggered", false, false, layout);
+
+      expect(fingersOf(keys, "ä")).toEqual(["left middle"]);
+      expect(fingersOf(keys, "Ä")).toEqual([]);
+    });
+  });
+
+  describe("getPresses: nothing to press", () => {
+    it.for([undefined, "", "é", "\uD83D", "\n", "Tab"])(
+      "returns no press for %j",
+      (character) => {
+        expect(pressesOf(keysOf("staggered"), character)).toEqual([]);
+        expect(pressesOf(keysOf("staggered", true, true), character)).toEqual(
+          [],
+        );
+      },
+    );
+
+    it.for(["7", "!"])(
+      "returns no press for %s with the number row hidden",
+      (character) => {
+        expect(pressesOf(keysOf("staggered"), character)).toEqual([]);
+      },
+    );
+  });
+
+  describe("getPose with presses", () => {
+    const poseFor = (
+      character: string,
+    ): { geometry: HandsGeometry; pose: ReturnType<typeof getPose> } => {
+      const keys = keysOf("staggered");
+      const geometry = geometryOf(keys);
+      return {
+        geometry,
+        pose: getPose(geometry, getPresses(keys, geometry, character)),
+      };
+    };
+
+    it("puts the pressing tip 0.1 below the key and moves the hand towards it", () => {
+      const { geometry, pose } = poseFor("e");
+
+      expectPoint(pose.left.tips.middle, 3, 0.6, "left middle tip");
+      expectPoint(pose.left.shift, -0.11, -0.22, "left shift");
+      for (const finger of ["pinky", "ring", "index", "thumb"] as const) {
+        expect(pose.left.tips[finger], finger).toEqual(
+          geometry.hands.left.restTips[finger],
+        );
+      }
+      expect(pose.right.shift).toEqual({ x: 0, y: 0 });
+      expect(pose.right.tips).toEqual(geometry.hands.right.restTips);
+    });
+
+    it("reaches for the shift spot without a key, too", () => {
+      const { pose } = poseFor("T");
+
+      expectPoint(pose.left.tips.index, 5, 0.6, "left index tip");
+      expectPoint(pose.left.shift, 0.11, -0.22, "left shift");
+      expectPoint(pose.right.tips.pinky, 12.25, 2.6, "right pinky tip");
+      expectPoint(pose.right.shift, 0.385, 0.22, "right shift");
+    });
+
+    it("reaches with the left pinky for the left shift spot", () => {
+      const { pose } = poseFor("P");
+
+      expectPoint(pose.right.tips.pinky, 10, 0.6, "right pinky tip");
+      expectPoint(pose.left.tips.pinky, 0.75, 2.6, "left pinky tip");
+      expectPoint(pose.left.shift, -0.165, 0.22, "left shift");
+    });
+
+    it("moves the pressing thumb down only, and no hand with it", () => {
+      const { geometry, pose } = poseFor(" ");
+
+      expectPoint(pose.right.tips.thumb, 6.82, 3.56, "right thumb tip");
+      expect(pose.right.shift).toEqual({ x: 0, y: 0 });
+      expect(pose.left.shift).toEqual({ x: 0, y: 0 });
+      expect(pose.left.tips).toEqual(geometry.hands.left.restTips);
+    });
+
+    it("leaves the resting tips of the geometry as they were", () => {
+      const { geometry } = poseFor("T");
+
+      expectPoint(geometry.hands.left.restTips.index, 4.5, 1.58, "left index");
+      expectPoint(geometry.hands.right.restTips.pinky, 10.52, 1.64, "pinky");
     });
   });
 });

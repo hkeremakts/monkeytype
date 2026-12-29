@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TestKeymap } from "../../../../src/ts/components/pages/test/TestKeymap";
 import { setConfigStore } from "../../../../src/ts/config/store";
 import { __testing } from "../../../../src/ts/config/testing";
+import { highlightKeymapKey } from "../../../../src/ts/states/test";
+import { getTheme } from "../../../../src/ts/theme/state";
 
 vi.mock("../../../../src/ts/components/pages/test/keymap-look", async () => {
   const { getConfig } = await import("../../../../src/ts/config/store");
@@ -77,5 +79,97 @@ describe("TestKeymap hands", () => {
     expect(svgCount(container)).toBe(0);
     setConfigStore("keymapFingers", true);
     expect(svgCount(container)).toBe(1);
+  });
+});
+
+function fingers(container: Element): (string | null)[] {
+  return [
+    ...container.querySelectorAll('[data-ui-element="pressingFinger"]'),
+  ].map((it) => it.getAttribute("data-finger"));
+}
+
+function colorOf(value: string): string {
+  const hex = /^#(..)(..)(..)$/.exec(value.trim());
+  if (hex !== null) {
+    return hex
+      .slice(1)
+      .map((it) => parseInt(it, 16))
+      .join();
+  }
+  return (value.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number).join();
+}
+
+/** how many keys are filled with the main colour */
+function filledKeys(container: Element): number {
+  const keys = container.querySelectorAll<HTMLElement>(
+    '[data-ui-element="keymap"] > div > div > div',
+  );
+  return [...keys].filter(
+    (key) =>
+      colorOf(key.style.getPropertyValue("--keybgcolor")) ===
+      colorOf(getTheme().main),
+  ).length;
+}
+
+describe("TestKeymap next character", () => {
+  beforeEach(() => {
+    // reduced motion: no glide between keys
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    __testing.replaceConfig({
+      keymapMode: "next",
+      keymapFingers: true,
+      mode: "time",
+    });
+    highlightKeymapKey("e");
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it("presses the next key and follows it", () => {
+    const { container } = render(() => <TestKeymap />);
+
+    expect(fingers(container)).toEqual(["left middle"]);
+    highlightKeymapKey("T");
+    expect(fingers(container)).toEqual(["left index", "right pinky"]);
+    highlightKeymapKey("");
+    expect(fingers(container)).toEqual(["right thumb"]);
+  });
+
+  it("presses nothing outside next mode", () => {
+    const { container } = render(() => <TestKeymap />);
+
+    setConfigStore("keymapMode", "static");
+
+    expect(fingers(container)).toEqual([]);
+  });
+
+  it("has no next key and no lit key in zen while the hands show", async () => {
+    setConfigStore("mode", "zen");
+    const { container } = render(() => <TestKeymap />);
+
+    expect(svgCount(container)).toBe(1);
+    expect(fingers(container)).toEqual([]);
+    expect(filledKeys(container)).toBe(0);
+
+    setConfigStore("mode", "time");
+    expect(fingers(container)).toEqual(["left middle"]);
+    await vi.waitFor(() => expect(filledKeys(container)).toBe(1));
+
+    setConfigStore("mode", "zen");
+    expect(fingers(container)).toEqual([]);
+    await vi.waitFor(() => expect(filledKeys(container)).toBe(0));
+  });
+
+  it("keeps the last key lit in zen with the hands off", () => {
+    __testing.replaceConfig({
+      keymapMode: "next",
+      keymapFingers: false,
+      mode: "zen",
+    });
+    const { container } = render(() => <TestKeymap />);
+
+    expect(filledKeys(container)).toBe(1);
   });
 });
