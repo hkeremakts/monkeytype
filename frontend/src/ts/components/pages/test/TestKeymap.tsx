@@ -1,4 +1,4 @@
-import { createMemo, Show } from "solid-js";
+import { createMemo, JSXElement, Show } from "solid-js";
 
 import { getConfig } from "../../../config/store";
 import { showCommandline } from "../../../states/commandline";
@@ -17,7 +17,7 @@ import { getKeymapLookFromConfig } from "./keymap-look";
  * next key ("next"), the typed keys' flashes ("react") or the
  * held keys ("live").
  */
-export function TestKeymap() {
+export function TestKeymap(): JSXElement {
   const flashes = createMemo(
     (): Record<string, KeyFlash | undefined> | undefined => {
       if (getConfig.keymapMode !== "react") return undefined;

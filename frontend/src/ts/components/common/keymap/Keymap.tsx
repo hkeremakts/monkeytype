@@ -5,7 +5,14 @@ import type {
 } from "@monkeytype/schemas/configs";
 
 import { LayoutObject } from "@monkeytype/schemas/layouts";
-import { createMemo, createSignal, For, Show, untrack } from "solid-js";
+import {
+  createMemo,
+  createSignal,
+  For,
+  JSXElement,
+  Show,
+  untrack,
+} from "solid-js";
 
 import { getTheme } from "../../../theme/state";
 import { cn } from "../../../utils/cn";
@@ -76,7 +83,7 @@ type LegendLayer = { index: number; symbolIndex?: number };
  * A keymap drawn purely from its props: no config or test state, so it can
  * show any layout, highlight or flashes (the test, a replay, a preview).
  */
-export function Keymap(props: KeymapProps) {
+export function Keymap(props: KeymapProps): JSXElement {
   const layer = createMemo((): LegendLayer => {
     const shift = props.modifiers?.shift === true;
     const alt = props.modifiers?.alt === true;
@@ -162,7 +169,7 @@ export function Keymap(props: KeymapProps) {
 
 function Key(
   props: KeyDefinition & { layer: LegendLayer; keymap: KeymapProps },
-) {
+): JSXElement {
   const label = (): string => {
     const { index, symbolIndex } = props.layer;
     const legend = props.legends[index];
