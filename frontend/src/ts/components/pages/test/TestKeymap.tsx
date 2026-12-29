@@ -31,13 +31,6 @@ export function TestKeymap(): JSXElement {
     },
   );
 
-  // the key to press next ("next" mode)
-  const nextKey = createMemo((): ReadonlySet<string> | undefined => {
-    if (getConfig.keymapMode !== "next") return undefined;
-    const key = getKeymapHighlightKey();
-    return key === undefined ? undefined : new Set([key]);
-  });
-
   // the hands show the finger for the next key; steno has no home keys
   const showHands = createMemo(
     () =>
@@ -46,6 +39,18 @@ export function TestKeymap(): JSXElement {
       getConfig.keymapStyle !== "steno" &&
       getConfig.keymapStyle !== "steno_matrix",
   );
+
+  // the key to press next ("next" mode)
+  const nextKey = createMemo((): string | undefined => {
+    if (getConfig.keymapMode !== "next") return undefined;
+    // zen has no next key: with the hands, the last test's must not stay lit
+    if (showHands() && getConfig.mode === "zen") return undefined;
+    return getKeymapHighlightKey();
+  });
+  const nextKeyHighlights = createMemo((): ReadonlySet<string> | undefined => {
+    const key = nextKey();
+    return key === undefined ? undefined : new Set([key]);
+  });
 
   return (
     <Show when={getConfig.keymapMode !== "off" && getKeymapLookFromConfig()}>
@@ -61,7 +66,8 @@ export function TestKeymap(): JSXElement {
               : look().shownKeys
           }
           modifiers={{ ...getModifierState(), capsLock: isCapsLockOn() }}
-          legendHighlights={nextKey()}
+          legendHighlights={nextKeyHighlights()}
+          nextCharacter={nextKey()}
           codeHighlights={
             getConfig.keymapMode === "live" ? getPressedKeyCodes() : undefined
           }

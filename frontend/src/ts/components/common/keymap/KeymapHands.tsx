@@ -1,10 +1,30 @@
-import { createMemo, createUniqueId, Index, JSX, JSXElement } from "solid-js";
+import {
+  createMemo,
+  createUniqueId,
+  For,
+  Index,
+  JSX,
+  JSXElement,
+  Show,
+} from "solid-js";
 
 import { cn } from "../../../utils/cn";
-import { getHandShapes, getPose, HandsGeometry, Shape } from "./handsGeometry";
+import {
+  FingerShape,
+  getHandShapes,
+  getPose,
+  HandsGeometry,
+  PlacedKey,
+  Press,
+  Shape,
+} from "./handsGeometry";
 
 /** how much wider and narrower than the shapes the outline is cut */
 const OUTLINE = 0.07;
+/** how much smaller than its key the hole in a pressing finger is */
+const HOLE_INSET = 0.125;
+/** points up, its tip 1.1 above the centre */
+const SHIFT_ARROW = "M0 -1.1L1.1 0H.5V.9H-.5V0H-1.1Z";
 
 // Spread because Solid takes the SVG attribute names, not React's camel case
 const fadeStart: JSX.StopSVGAttributes<SVGStopElement> = {
@@ -15,20 +35,24 @@ const fadeEnd: JSX.StopSVGAttributes<SVGStopElement> = {
 };
 
 /**
- * Two hands over the keymap, drawn purely from their geometry. Colours come
- * from the theme; white and black only shape the masks.
+ * Two hands over the keymap, drawn purely from their geometry and the pressing
+ * fingers. Colours come from the theme; white and black only shape the masks.
  */
-export function KeymapHands(props: { geometry: HandsGeometry }): JSXElement {
+export function KeymapHands(props: {
+  geometry: HandsGeometry;
+  presses: readonly Press[];
+}): JSXElement {
   const id = createUniqueId();
   const gradientId = `${id}-gradient`;
   const fadeId = `${id}-fade`;
   const outlineId = `${id}-outline`;
 
+  const handShapes = createMemo(() =>
+    getHandShapes(props.geometry, getPose(props.geometry, props.presses)),
+  );
+
   const shapes = createMemo((): Shape[] => {
-    const { left, right } = getHandShapes(
-      props.geometry,
-      getPose(props.geometry),
-    );
+    const { left, right } = handShapes();
     return [left, right].flatMap((hand) => [
       hand.palm,
       ...Object.values(hand.fingers),
@@ -92,8 +116,110 @@ export function KeymapHands(props: { geometry: HandsGeometry }): JSXElement {
           opacity="0.75"
           mask={`url(#${outlineId})`}
         ></rect>
+        <For each={props.presses}>
+          {(press) => (
+            <PressingFinger
+              press={press}
+              shape={handShapes()[press.hand].fingers[press.finger]}
+              area={area()}
+            />
+          )}
+        </For>
       </g>
     </svg>
+  );
+}
+
+/** a finger on its way to a key, in the main colour, with its key cut out */
+function PressingFinger(props: {
+  press: Press;
+  shape: FingerShape;
+  area: HandsGeometry["area"];
+}): JSXElement {
+  const id = createUniqueId();
+  const gradientId = `${id}-gradient`;
+  const strokeMaskId = `${id}-stroke`;
+  const outlineMaskId = `${id}-outline`;
+
+  const stop = (opacity: number): JSX.StopSVGAttributes<SVGStopElement> => ({
+    "stop-color": "currentColor",
+    "stop-opacity": opacity,
+  });
+
+  return (
+    <g
+      data-ui-element="pressingFinger"
+      data-finger={`${props.press.hand} ${props.press.finger}`}
+    >
+      <defs>
+        {/* currentColor resolves here, not where the gradient is used */}
+        <linearGradient
+          id={gradientId}
+          class="text-main"
+          gradientUnits="userSpaceOnUse"
+          x1={props.shape.tip.x}
+          y1={props.shape.tip.y}
+          x2={props.shape.knuckle.x}
+          y2={props.shape.knuckle.y}
+        >
+          <stop offset="0.35" {...stop(1)}></stop>
+          <stop offset="1" {...stop(0)}></stop>
+        </linearGradient>
+        <mask id={strokeMaskId} maskUnits="userSpaceOnUse" {...props.area}>
+          <rect {...props.area} fill="white"></rect>
+          <KeyHole pressed={props.press.key} />
+        </mask>
+        <mask id={outlineMaskId} maskUnits="userSpaceOnUse" {...props.area}>
+          <ShapePath shape={props.shape} color="white" grow={OUTLINE} />
+          <ShapePath shape={props.shape} color="black" grow={-OUTLINE} />
+          <KeyHole pressed={props.press.key} />
+        </mask>
+      </defs>
+      <g opacity="0.4" mask={`url(#${strokeMaskId})`}>
+        <path
+          d={props.shape.path}
+          stroke={`url(#${gradientId})`}
+          fill="none"
+          {...{
+            "stroke-width": props.shape.width,
+            "stroke-linecap": "round",
+          }}
+        ></path>
+      </g>
+      <rect
+        {...props.area}
+        fill={`url(#${gradientId})`}
+        mask={`url(#${outlineMaskId})`}
+      ></rect>
+      <Show when={props.press.key === undefined}>
+        <path
+          data-ui-element="shiftArrow"
+          d={SHIFT_ARROW}
+          transform={`translate(${props.shape.tip.x} ${props.shape.tip.y}) scale(0.2)`}
+          class="fill-main stroke-main"
+          {...{ "stroke-width": "0.25", "stroke-linejoin": "round" }}
+        ></path>
+      </Show>
+    </g>
+  );
+}
+
+/** cuts the pressed key out of a mask, so its legend stays readable */
+function KeyHole(props: { pressed: PlacedKey | undefined }): JSXElement {
+  return (
+    <Show when={props.pressed}>
+      {(key) => (
+        <rect
+          x={key().x - (key().width - HOLE_INSET) / 2}
+          y={key().y - (key().height - HOLE_INSET) / 2}
+          width={key().width - HOLE_INSET}
+          height={key().height - HOLE_INSET}
+          rx="0.15"
+          transform={`rotate(${key().rotation} ${key().x} ${key().y})`}
+          fill="black"
+        ></rect>
+      )}
+    </Show>
   );
 }
 

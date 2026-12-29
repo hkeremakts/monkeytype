@@ -19,7 +19,14 @@ import { cn } from "../../../utils/cn";
 import { isMacLike } from "../../../utils/misc";
 import { Anime } from "../anime";
 import { Button } from "../Button";
-import { getHandsGeometry, HandsGeometry, placeKeys } from "./handsGeometry";
+import {
+  getHandsGeometry,
+  getPresses,
+  HandsGeometry,
+  PlacedKey,
+  placeKeys,
+  Press,
+} from "./handsGeometry";
 import { convertLayoutToKeymap } from "./keymapConverter";
 import { KeymapHands } from "./KeymapHands";
 import { KeyDefinition } from "./keymapLayouts";
@@ -75,6 +82,8 @@ export type KeymapProps = KeymapLook &
     onLayoutIndicatorClick?: () => void;
     /** draws two hands over the keys, for styles that have the home keys */
     showHands?: boolean;
+    /** the character to press next, for the hands. Unset: they rest */
+    nextCharacter?: string;
   };
 
 type LegendLayer = { index: number; symbolIndex?: number };
@@ -121,11 +130,21 @@ export function Keymap(props: KeymapProps): JSXElement {
     }),
   );
 
-  const handsGeometry = createMemo((): HandsGeometry | undefined =>
-    props.showHands === true
-      ? getHandsGeometry(placeKeys(rows(), showFirstRow()))
-      : undefined,
+  // neither depends on the next character: typing must not place the keys again
+  const placedKeys = createMemo((): PlacedKey[] | undefined =>
+    props.showHands === true ? placeKeys(rows(), showFirstRow()) : undefined,
   );
+  const handsGeometry = createMemo((): HandsGeometry | undefined => {
+    const keys = placedKeys();
+    return keys && getHandsGeometry(keys);
+  });
+
+  const presses = createMemo((): Press[] => {
+    const keys = placedKeys();
+    const geometry = handsGeometry();
+    if (keys === undefined || geometry === undefined) return [];
+    return getPresses(keys, geometry, props.nextCharacter);
+  });
 
   return (
     <div
@@ -153,14 +172,23 @@ export function Keymap(props: KeymapProps): JSXElement {
             <Show when={rowNum() !== 0 || showFirstRow()}>
               <div class="flex h-8 flex-row">
                 <For each={keys}>
-                  {(key) => <Key {...key} layer={layer()} keymap={props} />}
+                  {(key) => (
+                    <Key
+                      {...key}
+                      layer={layer()}
+                      keymap={props}
+                      presses={presses()}
+                    />
+                  )}
                 </For>
               </div>
             </Show>
           )}
         </For>
         <Show when={handsGeometry()}>
-          {(geometry) => <KeymapHands geometry={geometry()} />}
+          {(geometry) => (
+            <KeymapHands geometry={geometry()} presses={presses()} />
+          )}
         </Show>
       </div>
     </div>
@@ -168,7 +196,12 @@ export function Keymap(props: KeymapProps): JSXElement {
 }
 
 function Key(
-  props: KeyDefinition & { layer: LegendLayer; keymap: KeymapProps },
+  props: KeyDefinition & {
+    layer: LegendLayer;
+    keymap: KeymapProps;
+    /** what the hands press: those keys are filled too */
+    presses: readonly Press[];
+  },
 ): JSXElement {
   const label = (): string => {
     const { index, symbolIndex } = props.layer;
@@ -192,7 +225,8 @@ function Key(
           (legend) => props.keymap.legendHighlights?.has(legend) === true,
         )) ||
       (props.code !== undefined &&
-        props.keymap.codeHighlights?.has(props.code) === true),
+        (props.keymap.codeHighlights?.has(props.code) === true ||
+          props.presses.some((press) => press.key?.code === props.code))),
   );
 
   // every flash aimed at this key, named `code:…` or `legend:…`

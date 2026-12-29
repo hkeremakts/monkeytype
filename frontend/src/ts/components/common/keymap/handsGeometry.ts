@@ -1,5 +1,6 @@
-// Where the resting hands of the keymap go. All numbers are in key units, from
-// the top left corner of the drawn rows. Nothing is measured in the page.
+// Where the hands of the keymap rest and reach, and which fingers press. All
+// numbers are in key units, from the top left corner of the drawn rows. Nothing
+// is measured in the page.
 
 import { KeyboardDefinition } from "./keymapLayouts";
 
@@ -41,8 +42,17 @@ export type HandsGeometry = {
 
 type Pose = Record<Hand, { shift: Point; tips: Record<Finger, Point> }>;
 export type Shape = { path: string; width: number; isFilled: boolean };
-type FingerShape = Shape & { knuckle: Point; tip: Point };
+export type FingerShape = Shape & { knuckle: Point; tip: Point };
 type HandShapes = { palm: Shape; fingers: Record<Finger, FingerShape> };
+/** a finger on its way to a key */
+export type Press = {
+  hand: Hand;
+  finger: Finger;
+  /** centre of the key, or of the spot where an undrawn shift key would be */
+  target: Point;
+  /** missing when the shift key is not drawn */
+  key?: PlacedKey;
+};
 
 const homeCodes: Record<Hand, Record<HomeFinger, string>> = {
   left: { pinky: "KeyA", ring: "KeyS", middle: "KeyD", index: "KeyF" },
@@ -51,6 +61,37 @@ const homeCodes: Record<Hand, Record<HomeFinger, string>> = {
 
 /** 1 for the left hand, -1 for the mirrored right hand */
 const directions: Record<Hand, 1 | -1> = { left: 1, right: -1 };
+
+/** the codes each finger presses, whatever the layout puts on them */
+const fingerCodes: [Hand, Finger, string][] = [
+  ["left", "pinky", "Backquote Digit1 KeyQ KeyA KeyZ IntlBackslash"],
+  ["left", "ring", "Digit2 KeyW KeyS KeyX"],
+  ["left", "middle", "Digit3 KeyE KeyD KeyC"],
+  ["left", "index", "Digit4 Digit5 KeyR KeyT KeyF KeyG KeyV KeyB"],
+  ["right", "index", "Digit6 Digit7 KeyY KeyU KeyH KeyJ KeyN KeyM"],
+  ["right", "middle", "Digit8 KeyI KeyK Comma"],
+  ["right", "ring", "Digit9 KeyO KeyL Period"],
+  ["right", "pinky", "Digit0 Minus Equal KeyP BracketLeft BracketRight"],
+  ["right", "pinky", "Backslash Semicolon Quote Slash"],
+  ["right", "thumb", "Space"],
+];
+
+const fingersByCode = new Map(
+  fingerCodes.flatMap(([hand, finger, codes]) =>
+    codes.split(" ").map((code) => [code, { hand, finger }] as const),
+  ),
+);
+
+const shiftCodes: Record<Hand, string> = {
+  left: "ShiftLeft",
+  right: "ShiftRight",
+};
+
+/** how far beside the letter keys an undrawn shift key would be */
+const SHIFT_SPOT = 1.25;
+
+/** how far a hand follows its reaching finger */
+const HAND_FOLLOW = 0.22;
 
 const fingerWidths: Record<Finger, number> = {
   pinky: 0.74,
@@ -202,13 +243,106 @@ export function getHandsGeometry(keys: PlacedKey[]): HandsGeometry | undefined {
   };
 }
 
-/** the resting pose */
-export function getPose(geometry: HandsGeometry): Pose {
+function hasFinger({ code }: PlacedKey): boolean {
+  return code !== undefined && fingersByCode.has(code);
+}
+
+/**
+ * The code that types a character, and its legend index: the lowest index over
+ * all keys, then the first key in drawing order.
+ */
+function findCharacter(
+  keys: PlacedKey[],
+  character: string,
+): { code: string; index: number } | undefined {
+  // some layouts also have a space on unused letter keys
+  if (character === " ") return { code: "Space", index: 0 };
+
+  let found: { code: string; index: number } | undefined;
+  for (const key of keys) {
+    const index = key.legends.indexOf(character);
+    if (key.code === undefined || index === -1 || !hasFinger(key)) continue;
+    if (found === undefined || index < found.index) {
+      found = { code: key.code, index };
+    }
+  }
+  return found;
+}
+
+/** the press of the pinky that holds shift */
+function getShiftPress(hand: Hand, keys: PlacedKey[]): Press | undefined {
+  const finger = "pinky";
+  const key = keys.find((it) => it.code === shiftCodes[hand]);
+  if (key !== undefined) {
+    return { hand, finger, target: { x: key.x, y: key.y }, key };
+  }
+
+  const shiftRow = keys.find((it) => it.code === "KeyZ")?.row;
+  const letters = keys.filter((it) => it.row === shiftRow && hasFinger(it));
+  const end = hand === "left" ? letters[0] : letters[letters.length - 1];
+  if (end === undefined) return undefined;
+  const x = end.x - directions[hand] * SHIFT_SPOT;
+  return { hand, finger, target: { x, y: end.y } };
+}
+
+/** the character's finger first, then shift's. Empty: both hands rest */
+export function getPresses(
+  keys: PlacedKey[],
+  geometry: HandsGeometry,
+  character: string | undefined,
+): Press[] {
+  if (character === undefined || character === "") return [];
+  const found = findCharacter(keys, character);
+  if (found === undefined) return [];
+  const assigned = fingersByCode.get(found.code);
+  if (assigned === undefined) return [];
+
+  // a code can be drawn twice: take the key nearest to the resting finger
+  const { hand, finger } = assigned;
+  const rest = geometry.hands[hand].restTips[finger];
+  const distance = (key: PlacedKey): number =>
+    Math.hypot(key.x - rest.x, key.y - rest.y);
+  const [key] = keys
+    .filter((it) => it.code === found.code)
+    .sort((a, b) => distance(a) - distance(b));
+  if (key === undefined) return [];
+
+  const presses: Press[] = [
+    { hand, finger, target: { x: key.x, y: key.y }, key },
+  ];
+  // legends: base, shift, AltGr, shift + AltGr
+  if (found.index === 1 || found.index === 3) {
+    const shift = getShiftPress(hand === "left" ? "right" : "left", keys);
+    if (shift !== undefined) presses.push(shift);
+  }
+  return presses;
+}
+
+/** pressing fingers reach for their targets, all others rest */
+export function getPose(
+  geometry: HandsGeometry,
+  presses: readonly Press[] = [],
+): Pose {
   const { left, right } = geometry.hands;
-  return {
+  const pose: Pose = {
     left: { shift: { x: 0, y: 0 }, tips: { ...left.restTips } },
     right: { shift: { x: 0, y: 0 }, tips: { ...right.restTips } },
   };
+
+  for (const { hand, finger, target } of presses) {
+    const { shift, tips } = pose[hand];
+    // the thumb only goes down, and takes no hand with it
+    if (finger === "thumb") {
+      tips.thumb = { x: tips.thumb.x, y: target.y + 0.06 };
+      continue;
+    }
+    tips[finger] = { x: target.x, y: target.y + 0.1 };
+    const home = geometry.hands[hand].home[finger];
+    shift.x += HAND_FOLLOW * (target.x - home.x);
+    shift.y += HAND_FOLLOW * (target.y - home.y);
+  }
+
+  return pose;
 }
 
 function point({ x, y }: Point): string {
