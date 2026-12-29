@@ -12,7 +12,9 @@ import { cn } from "../../../utils/cn";
 import { isMacLike } from "../../../utils/misc";
 import { Anime } from "../anime";
 import { Button } from "../Button";
+import { getHandsGeometry, HandsGeometry, placeKeys } from "./handsGeometry";
 import { convertLayoutToKeymap } from "./keymapConverter";
+import { KeymapHands } from "./KeymapHands";
 import { KeyDefinition } from "./keymapLayouts";
 
 const symbolsPattern = /^[^\p{L}\p{N}]{1}$/u;
@@ -64,6 +66,8 @@ export type KeymapKeyState = {
 export type KeymapProps = KeymapLook &
   KeymapKeyState & {
     onLayoutIndicatorClick?: () => void;
+    /** draws two hands over the keys, for styles that have the home keys */
+    showHands?: boolean;
   };
 
 type LegendLayer = { index: number; symbolIndex?: number };
@@ -110,13 +114,23 @@ export function Keymap(props: KeymapProps) {
     }),
   );
 
+  const handsGeometry = createMemo((): HandsGeometry | undefined =>
+    props.showHands === true
+      ? getHandsGeometry(placeKeys(rows(), showFirstRow()))
+      : undefined,
+  );
+
   return (
     <div
       data-ui-element="keymap"
       class="flex w-full flex-col items-center py-8 text-sm text-sub"
     >
       <div
-        class="w-fit xxs:zoom-(--kb-zoom-xxs) xs:zoom-(--kb-zoom-xs) sm:zoom-(--kb-zoom-sm) md:zoom-(--kb-zoom-md) lg:zoom-(--kb-zoom-lg) xl:zoom-(--kb-zoom-xl) 2xl:zoom-(--kb-zoom-2xl)"
+        class={cn(
+          "w-fit xxs:zoom-(--kb-zoom-xxs) xs:zoom-(--kb-zoom-xs) sm:zoom-(--kb-zoom-sm) md:zoom-(--kb-zoom-md) lg:zoom-(--kb-zoom-lg) xl:zoom-(--kb-zoom-xl) 2xl:zoom-(--kb-zoom-2xl)",
+          // the hands are placed over the rows
+          handsGeometry() !== undefined && "relative",
+        )}
         style={{
           "--kb-zoom-xxs": Math.min(props.scale, 0.5),
           "--kb-zoom-xs": Math.min(props.scale, 0.7),
@@ -138,6 +152,9 @@ export function Keymap(props: KeymapProps) {
             </Show>
           )}
         </For>
+        <Show when={handsGeometry()}>
+          {(geometry) => <KeymapHands geometry={geometry()} />}
+        </Show>
       </div>
     </div>
   );

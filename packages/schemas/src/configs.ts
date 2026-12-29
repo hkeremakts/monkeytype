@@ -492,6 +492,7 @@ export const ConfigSchema = z
     keymapLegendStyle: KeymapLegendStyleSchema,
     keymapKeys: KeymapKeysSchema,
     keymapSize: KeymapSizeSchema,
+    keymapFingers: z.boolean(),
 
     // theme
     flipTestColors: z.boolean(),

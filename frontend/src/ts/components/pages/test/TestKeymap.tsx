@@ -38,6 +38,15 @@ export function TestKeymap() {
     return key === undefined ? undefined : new Set([key]);
   });
 
+  // the hands show the finger for the next key; steno has no home keys
+  const showHands = createMemo(
+    () =>
+      getConfig.keymapFingers &&
+      getConfig.keymapMode === "next" &&
+      getConfig.keymapStyle !== "steno" &&
+      getConfig.keymapStyle !== "steno_matrix",
+  );
+
   return (
     <Show when={getConfig.keymapMode !== "off" && getKeymapLookFromConfig()}>
       {(look) => (
@@ -57,6 +66,7 @@ export function TestKeymap() {
             getConfig.keymapMode === "live" ? getPressedKeyCodes() : undefined
           }
           legendFlashes={flashes()}
+          showHands={showHands()}
           onLayoutIndicatorClick={() =>
             showCommandline({ subgroupOverride: "keymapLayout" })
           }

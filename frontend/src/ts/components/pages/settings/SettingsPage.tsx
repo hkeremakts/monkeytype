@@ -164,6 +164,7 @@ export function SettingsPage(): JSXElement {
             <SearchableAutoSetting key="keymapLegendStyle" wide />
             <SearchableAutoSetting key="keymapKeys" wide />
             <KeymapSize />
+            <SearchableAutoSetting key="keymapFingers" />
           </Show>
         </Section>
         <Section title="theme">

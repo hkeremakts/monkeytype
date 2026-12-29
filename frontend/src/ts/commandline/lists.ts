@@ -169,6 +169,7 @@ export const commands: CommandsSubgroup = {
       "keymapSize",
       "keymapLayout",
       "keymapKeys",
+      "keymapFingers",
     ),
 
     //theme
