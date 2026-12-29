@@ -345,6 +345,29 @@ export function getPose(
   return pose;
 }
 
+/** the pose part of the way between two: 0 = from, 1 = to */
+export function blendPoses(from: Pose, to: Pose, progress: number): Pose {
+  const blend = (a: Point, b: Point): Point => ({
+    x: a.x + progress * (b.x - a.x),
+    y: a.y + progress * (b.y - a.y),
+  });
+  const blendHand = (hand: Hand): Pose[Hand] => {
+    const a = from[hand];
+    const b = to[hand];
+    return {
+      shift: blend(a.shift, b.shift),
+      tips: {
+        pinky: blend(a.tips.pinky, b.tips.pinky),
+        ring: blend(a.tips.ring, b.tips.ring),
+        middle: blend(a.tips.middle, b.tips.middle),
+        index: blend(a.tips.index, b.tips.index),
+        thumb: blend(a.tips.thumb, b.tips.thumb),
+      },
+    };
+  };
+  return { left: blendHand("left"), right: blendHand("right") };
+}
+
 function point({ x, y }: Point): string {
   return `${x} ${y}`;
 }

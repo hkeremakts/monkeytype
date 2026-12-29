@@ -1,15 +1,22 @@
+import { animate, type JSAnimation } from "animejs";
 import {
+  createEffect,
   createMemo,
+  createSignal,
   createUniqueId,
   For,
   Index,
   JSX,
   JSXElement,
+  onCleanup,
   Show,
+  untrack,
 } from "solid-js";
 
 import { cn } from "../../../utils/cn";
+import { applyReducedMotion } from "../../../utils/misc";
 import {
+  blendPoses,
   FingerShape,
   getHandShapes,
   getPose,
@@ -19,6 +26,8 @@ import {
   Shape,
 } from "./handsGeometry";
 
+/** how long the hands take from one key to the next, in ms */
+const GLIDE_DURATION = 90;
 /** how much wider and narrower than the shapes the outline is cut */
 const OUTLINE = 0.07;
 /** how much smaller than its key the hole in a pressing finger is */
@@ -37,6 +46,7 @@ const fadeEnd: JSX.StopSVGAttributes<SVGStopElement> = {
 /**
  * Two hands over the keymap, drawn purely from their geometry and the pressing
  * fingers. Colours come from the theme; white and black only shape the masks.
+ * The hands glide to new presses and jump to a new geometry.
  */
 export function KeymapHands(props: {
   geometry: HandsGeometry;
@@ -47,9 +57,46 @@ export function KeymapHands(props: {
   const fadeId = `${id}-fade`;
   const outlineId = `${id}-outline`;
 
-  const handShapes = createMemo(() =>
-    getHandShapes(props.geometry, getPose(props.geometry, props.presses)),
-  );
+  // where the hands are heading, and what is drawn right now
+  let geometry = untrack(() => props.geometry);
+  let target = untrack(() => getPose(props.geometry, props.presses));
+  const [pose, setPose] = createSignal(target);
+  let glide: JSAnimation | undefined;
+
+  createEffect(() => {
+    const nextGeometry = props.geometry;
+    const nextTarget = getPose(nextGeometry, props.presses);
+    const isNewGeometry = nextGeometry !== geometry;
+    // by value: the presses are a new array each time
+    if (
+      !isNewGeometry &&
+      JSON.stringify(nextTarget) === JSON.stringify(target)
+    ) {
+      return;
+    }
+    geometry = nextGeometry;
+    target = nextTarget;
+    glide?.pause();
+
+    if (isNewGeometry || applyReducedMotion(GLIDE_DURATION) === 0) {
+      setPose(nextTarget);
+      return;
+    }
+
+    const from = untrack(pose);
+    const state = { progress: 0 };
+    glide = animate(state, {
+      progress: 1,
+      duration: GLIDE_DURATION,
+      ease: "out(2)",
+      onUpdate: () => setPose(blendPoses(from, nextTarget, state.progress)),
+      onComplete: () => setPose(nextTarget),
+    });
+  });
+
+  onCleanup(() => glide?.pause());
+
+  const handShapes = createMemo(() => getHandShapes(props.geometry, pose()));
 
   const shapes = createMemo((): Shape[] => {
     const { left, right } = handShapes();
