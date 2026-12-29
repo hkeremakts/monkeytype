@@ -4,6 +4,7 @@ import { KeymapStyle } from "@monkeytype/schemas/configs";
 import { LayoutObject } from "@monkeytype/schemas/layouts";
 
 import {
+  blendPoses,
   getHandShapes,
   getHandsGeometry,
   getPose,
@@ -785,5 +786,78 @@ describe("handsGeometry presses", () => {
       expectPoint(geometry.hands.left.restTips.index, 4.5, 1.58, "left index");
       expectPoint(geometry.hands.right.restTips.pinky, 10.52, 1.64, "pinky");
     });
+  });
+});
+
+describe("handsGeometry blendPoses", () => {
+  type Pose = ReturnType<typeof getPose>;
+
+  const posesOf = (): { rest: Pose; reach: Pose } => {
+    const keys = keysOf("staggered");
+    const geometry = geometryOf(keys);
+    return {
+      rest: getPose(geometry),
+      // both hands move: left index to t, right pinky to shift
+      reach: getPose(geometry, getPresses(keys, geometry, "T")),
+    };
+  };
+
+  function expectPose(actual: Pose, expected: Pose): void {
+    for (const hand of hands) {
+      const { shift, tips } = expected[hand];
+      expectPoint(actual[hand].shift, shift.x, shift.y, `${hand} shift`);
+      for (const finger of fingers) {
+        const { x, y } = tips[finger];
+        expectPoint(actual[hand].tips[finger], x, y, `${hand} ${finger}`);
+      }
+    }
+  }
+
+  it("is linear for the shift and all five tips of both hands", () => {
+    const { rest, reach } = posesOf();
+    const mix = (a: Point, b: Point): Point => ({
+      x: a.x + 0.25 * (b.x - a.x),
+      y: a.y + 0.25 * (b.y - a.y),
+    });
+    const expected = structuredClone(rest);
+    for (const hand of hands) {
+      expected[hand].shift = mix(rest[hand].shift, reach[hand].shift);
+      for (const finger of fingers) {
+        expected[hand].tips[finger] = mix(
+          rest[hand].tips[finger],
+          reach[hand].tips[finger],
+        );
+      }
+    }
+
+    expectPose(blendPoses(rest, reach, 0.25), expected);
+  });
+
+  it("is half way from rest to e at progress 0.5", () => {
+    const keys = keysOf("staggered");
+    const geometry = geometryOf(keys);
+    const reach = getPose(geometry, getPresses(keys, geometry, "e"));
+
+    const { left } = blendPoses(getPose(geometry), reach, 0.5);
+
+    expectPoint(left.tips.middle, 3.25, 1.01, "left middle tip");
+    expectPoint(left.shift, -0.055, -0.11, "left shift");
+    expectPoint(left.tips.index, 4.5, 1.58, "left index tip");
+  });
+
+  it("gives from at progress 0 and to at progress 1", () => {
+    const { rest, reach } = posesOf();
+
+    expectPose(blendPoses(rest, reach, 0), rest);
+    expectPose(blendPoses(rest, reach, 1), reach);
+  });
+
+  it("changes neither input", () => {
+    const { rest, reach } = posesOf();
+    const before = structuredClone({ rest, reach });
+
+    blendPoses(rest, reach, 0.5);
+
+    expect({ rest, reach }).toEqual(before);
   });
 });
