@@ -1,4 +1,5 @@
 import { JSXElement } from "solid-js";
+import { envConfig } from "virtual:env-config";
 
 import { Button } from "../../../../components/common/Button";
 import { isLoadingShown } from "../../../../components/core/PageSwitcher";
@@ -8,6 +9,9 @@ import { sourceUrl } from "../../../../constants/site";
 import { getIsScreenshotting } from "../../../../states/core";
 import { isFocusMode } from "../../../../states/test";
 import { cn } from "../../../../utils/cn";
+
+// eg. 2027.01.01_23.27_3c9eda3
+const [date, time, commit] = envConfig.clientVersion.split("_");
 
 export function Footer(): JSXElement {
   return (
@@ -45,7 +49,15 @@ export function Footer(): JSXElement {
             href="https://www.gnu.org/licenses/gpl-3.0.html"
           />
         </div>
-        <ThemeIndicator />
+        <div class="flex flex-col items-end text-right lg:flex-row">
+          <ThemeIndicator />
+          <Button
+            variant="text"
+            text={`${date} ${time}`}
+            fa={{ icon: "fa-code-branch", fixedWidth: true }}
+            href={`https://github.com/hkeremakts/monkeytype/commit/${commit}`}
+          />
+        </div>
       </div>
     </footer>
   );
