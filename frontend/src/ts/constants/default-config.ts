@@ -1,4 +1,5 @@
 import { Config, CustomThemeColors } from "@monkeytype/schemas/configs";
+import { isStandalone } from "./site";
 
 const obj: Config = {
   theme: "serika_dark",
@@ -54,13 +55,13 @@ const obj: Config = {
   stopOnError: "off",
   deleteOnError: "off",
   showAllLines: false,
-  keymapMode: "off",
+  keymapMode: isStandalone ? "next" : "off",
   keymapStyle: "staggered",
   keymapLegendStyle: "lowercase",
   keymapLayout: "overrideSync",
   keymapKeys: "minimal",
   keymapSize: 1,
-  keymapFingers: false,
+  keymapFingers: isStandalone,
   fontFamily: "Roboto_Mono",
   smoothLineScroll: false,
   alwaysShowDecimalPlaces: false,
@@ -81,7 +82,7 @@ const obj: Config = {
   highlightMode: "letter",
   typedEffect: "keep",
   typingSpeedUnit: "wpm",
-  ads: "result",
+  ads: isStandalone ? "off" : "result",
   hideExtraLetters: false,
   strictSpace: false,
   minAcc: "off",

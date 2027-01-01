@@ -11,6 +11,8 @@ function fallback(value: string | undefined | null, fallback: string): string {
 
 export function envConfig(options: {
   isDevelopment: boolean;
+  /** The name of the standalone site, see vite-plugins/standalone.ts */
+  standaloneName?: string;
   clientVersion: string;
   env: Record<string, string>;
 }): Plugin {
@@ -24,6 +26,8 @@ export function envConfig(options: {
       if (id === resolvedVirtualModuleId) {
         const devConfig: EnvConfig = {
           isDevelopment: true,
+          isStandalone: false,
+          siteName: "Monkeytype",
           backendUrl: fallback(
             options.env["BACKEND_URL"],
             "http://localhost:5005",
@@ -36,6 +40,8 @@ export function envConfig(options: {
 
         const prodConfig: EnvConfig = {
           isDevelopment: false,
+          isStandalone: false,
+          siteName: "Monkeytype",
           backendUrl: fallback(
             options.env["BACKEND_URL"],
             "https://api.monkeytype.com",
@@ -46,7 +52,20 @@ export function envConfig(options: {
           clientVersion: options.clientVersion,
         };
 
-        const envConfig = options.isDevelopment ? devConfig : prodConfig;
+        const standaloneConfig: EnvConfig = {
+          ...prodConfig,
+          isStandalone: true,
+          siteName: options.standaloneName ?? "",
+          // no server: see standalone/ape
+          backendUrl: "",
+          recaptchaSiteKey: "",
+        };
+
+        const envConfig = options.isDevelopment
+          ? devConfig
+          : options.standaloneName !== undefined
+            ? standaloneConfig
+            : prodConfig;
         return `
           export const envConfig = ${JSON.stringify(envConfig)};
         `;

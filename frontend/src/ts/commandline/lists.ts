@@ -16,6 +16,7 @@ import LoadChallengeCommands from "./lists/load-challenge";
 
 import { getConfig } from "../config/store";
 import { setConfig } from "../config/setters";
+import { isStandalone } from "../constants/site";
 import { randomizeTheme } from "../theme";
 import { showModal } from "../states/modals";
 import {
@@ -38,7 +39,7 @@ import { fixSkillIssue } from "../components/layout/overlays/SkillIssueFix";
 import { getResultData } from "../test/engine/state";
 import { compressEventLog } from "@monkeytype/event-log/compress";
 
-const adsCommands = buildCommands("ads");
+const adsCommands = isStandalone ? [] : buildCommands("ads");
 
 export const commands: CommandsSubgroup = {
   title: "",
@@ -329,6 +330,7 @@ export const commands: CommandsSubgroup = {
       exec: (): void => {
         window.open("https://discord.gg/monkeytype");
       },
+      available: () => !isStandalone,
     },
     {
       id: "signOut",

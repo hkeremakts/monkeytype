@@ -1,0 +1,12 @@
+// no analytics on this site
+
+export async function logAnalyticsEvent(
+  _eventName: string,
+  _params?: Record<string, string>,
+): Promise<void> {
+  return;
+}
+
+export async function activateAnalytics(): Promise<void> {
+  return;
+}

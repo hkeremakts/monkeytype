@@ -56,6 +56,7 @@ import {
   runLoadingStep,
 } from "./loading-bar";
 import { applyUrlActions } from "../url-actions/apply";
+import { isStandalone } from "../constants/site";
 
 // NOTE: whenever adding a route add the pathname to the `firebase.json` rewrite rule
 
@@ -192,6 +193,11 @@ function signedOutOnly(auth: RouterAuth): void {
   if (auth.isSignedIn()) redirect({ to: "/account", throw: true });
 }
 
+/** The standalone build has no server to load these pages from. */
+function serverOnly(): void {
+  if (isStandalone) redirect({ to: "/", throw: true });
+}
+
 // each route renders its page, the page switcher fades between them
 const root = createRootRouteWithContext<RouterContext>()({
   component: PageSwitcher,
@@ -253,6 +259,7 @@ const leaderboards = createRoute({
     page: search.page,
   }),
   beforeLoad: ({ search }) => {
+    serverOnly();
     const missing = getMissingLeaderboardSearch(search);
     if (missing !== undefined) {
       redirect({
@@ -288,6 +295,8 @@ const about = createRoute({
   component: createRouterPage(AboutPage),
   // background data: start the fetches, the page shows its section loaders
   loader: ({ context: { queryClient } }) => {
+    // it shows none of this
+    if (isStandalone) return;
     void queryClient.query(getContributorsQueryOptions()).catch(noop);
     void queryClient.query(getSupportersQueryOptions()).catch(noop);
     void queryClient.query(getTypingStatsQueryOptions()).catch(noop);
@@ -363,6 +372,7 @@ const profileSearch = createRoute({
   path: "/profile",
   staticData: { page: "profileSearch" },
   component: createRouterPage(ProfileSearchPage),
+  beforeLoad: serverOnly,
 });
 
 const profile = createRoute({
@@ -370,6 +380,7 @@ const profile = createRoute({
   path: "/profile/$uidOrName",
   staticData: { page: "profile" },
   component: createRouterPage(ProfilePage),
+  beforeLoad: serverOnly,
   // background data: start the fetch, the page shows its section loaders
   loader: ({ context: { queryClient }, params }) => {
     void queryClient.query(getUserProfile(params.uidOrName)).catch(noop);

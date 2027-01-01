@@ -5,6 +5,7 @@ import { Command, withValidation } from "../types";
 import { remoteValidation } from "../../utils/remote-validation";
 import { UserNameWithoutFilterSchema } from "@monkeytype/schemas/users";
 import Ape from "../../ape";
+import { isStandalone } from "../../constants/site";
 
 const commands: Command[] = [
   {
@@ -24,6 +25,7 @@ const commands: Command[] = [
     exec: (): void => {
       void navigate({ to: "/leaderboards" });
     },
+    available: () => !isStandalone,
   },
   {
     id: "viewAbout",
@@ -52,6 +54,7 @@ const commands: Command[] = [
     exec: (): void => {
       void navigate({ to: isAuthenticated() ? "/account" : "/login" });
     },
+    available: () => !isStandalone,
   },
   withValidation({
     id: "searchProfile",
@@ -76,6 +79,7 @@ const commands: Command[] = [
         params: { uidOrName: input },
       });
     },
+    available: () => !isStandalone,
   }),
   {
     id: "toggleFullscreen",

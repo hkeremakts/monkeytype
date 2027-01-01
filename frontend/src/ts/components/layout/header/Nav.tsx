@@ -8,6 +8,7 @@ import {
 } from "solid-js";
 
 import { usePendingConnectionsQuery } from "../../../collections/connections";
+import { isStandalone } from "../../../constants/site";
 import { createEffectOn } from "../../../hooks/effects";
 import { useRefWithUtils } from "../../../hooks/useRefWithUtils";
 import { getServerConfigurationQueryOptions } from "../../../queries/server-configuration";
@@ -96,18 +97,20 @@ export function Nav(): JSXElement {
           if (getRoutePage() === "test") void restartTest();
         }}
       />
-      <Button
-        variant="text"
-        fa={{
-          icon: "fa-crown",
-          fixedWidth: true,
-        }}
-        dataset={{
-          "data-nav-item": "leaderboards",
-        }}
-        class={buttonClass()}
-        to="/leaderboards"
-      />
+      <Show when={!isStandalone}>
+        <Button
+          variant="text"
+          fa={{
+            icon: "fa-crown",
+            fixedWidth: true,
+          }}
+          dataset={{
+            "data-nav-item": "leaderboards",
+          }}
+          class={buttonClass()}
+          to="/leaderboards"
+        />
+      </Show>
       <Button
         variant="text"
         fa={{
@@ -133,120 +136,122 @@ export function Nav(): JSXElement {
         }}
       />
       <div class="grow"></div>
-      <Button
-        variant="text"
-        fa={{
-          icon: "fa-bell",
-          fixedWidth: true,
-        }}
-        dataset={{
-          "data-nav-item": "alerts",
-        }}
-        onClick={() => {
-          showModal("Alerts");
-        }}
-        class={cn(buttonClass(), "relative")}
-      >
-        <NotificationBubble
-          variant="fromCorner"
-          show={showAlertsNotificationBubble()}
-        />
-      </Button>
-      <AnimePresence exitBeforeEnter>
-        <Show
-          when={getUserData()}
-          fallback={
-            <Anime
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1, duration: 125 }}
-              exit={{ opacity: 0, duration: 125 }}
-            >
-              <Show when={showLoginButton()}>
-                <Button
-                  variant="text"
-                  to="/login"
-                  dataset={{
-                    "data-nav-item": "login",
-                  }}
-                  fa={{
-                    icon: "fa-user",
-                    variant: "regular",
-                    fixedWidth: true,
-                  }}
-                  class={buttonClass()}
-                />
-              </Show>
-            </Anime>
-          }
+      <Show when={!isStandalone}>
+        <Button
+          variant="text"
+          fa={{
+            icon: "fa-bell",
+            fixedWidth: true,
+          }}
+          dataset={{
+            "data-nav-item": "alerts",
+          }}
+          onClick={() => {
+            showModal("Alerts");
+          }}
+          class={cn(buttonClass(), "relative")}
         >
-          {(snap) => (
-            <Anime
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1, duration: 125 }}
-              exit={{ opacity: 0, duration: 125 }}
-            >
-              <div
-                ref={accountMenuRef}
-                class="group/account-menu relative"
-                // oxlint-disable-next-line react/no-unknown-property
-                on:click={(e: MouseEvent) => {
-                  if (isCoarse()) {
-                    if (e.target instanceof HTMLAnchorElement) {
-                      if (e.target.dataset["navItem"] === "account") {
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }
-                      setAccountMenuOpen((prev) => !prev);
-                    }
-                  }
-                }}
+          <NotificationBubble
+            variant="fromCorner"
+            show={showAlertsNotificationBubble()}
+          />
+        </Button>
+        <AnimePresence exitBeforeEnter>
+          <Show
+            when={getUserData()}
+            fallback={
+              <Anime
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1, duration: 125 }}
+                exit={{ opacity: 0, duration: 125 }}
               >
-                <Button
-                  variant="text"
-                  class={cn(
-                    "h-full",
-                    // the level badge's background reads this var: swap it
-                    // on hover instead of targeting the badge with a
-                    // descendant selector, which every element would be tested
-                    // against on each style recalc
-                    "hover:[--themable-button-text:var(--themable-button-hover-text)]",
-                    { "opacity-(--nav-focus-opacity)": isFocusMode() },
-                  )}
-                  to="/account"
-                  dataset={{
-                    "data-nav-item": "account",
+                <Show when={showLoginButton()}>
+                  <Button
+                    variant="text"
+                    to="/login"
+                    dataset={{
+                      "data-nav-item": "login",
+                    }}
+                    fa={{
+                      icon: "fa-user",
+                      variant: "regular",
+                      fixedWidth: true,
+                    }}
+                    class={buttonClass()}
+                  />
+                </Show>
+              </Anime>
+            }
+          >
+            {(snap) => (
+              <Anime
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1, duration: 125 }}
+                exit={{ opacity: 0, duration: 125 }}
+              >
+                <div
+                  ref={accountMenuRef}
+                  class="group/account-menu relative"
+                  // oxlint-disable-next-line react/no-unknown-property
+                  on:click={(e: MouseEvent) => {
+                    if (isCoarse()) {
+                      if (e.target instanceof HTMLAnchorElement) {
+                        if (e.target.dataset["navItem"] === "account") {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }
+                        setAccountMenuOpen((prev) => !prev);
+                      }
+                    }
                   }}
                 >
-                  <User
-                    user={snap()}
-                    showAvatar={true}
-                    iconsOnly={true}
-                    hideNameOnSmallScreens={true}
-                    level={getAnimatedLevel()}
-                    showSpinner={getAccountButtonSpinner()}
-                    showNotificationBubble={showFriendsNotificationBubble()}
-                    fontClass="text-em-xs"
+                  <Button
+                    variant="text"
+                    class={cn(
+                      "h-full",
+                      // the level badge's background reads this var: swap it
+                      // on hover instead of targeting the badge with a
+                      // descendant selector, which every element would be tested
+                      // against on each style recalc
+                      "hover:[--themable-button-text:var(--themable-button-hover-text)]",
+                      { "opacity-(--nav-focus-opacity)": isFocusMode() },
+                    )}
+                    to="/account"
+                    dataset={{
+                      "data-nav-item": "account",
+                    }}
+                  >
+                    <User
+                      user={snap()}
+                      showAvatar={true}
+                      iconsOnly={true}
+                      hideNameOnSmallScreens={true}
+                      level={getAnimatedLevel()}
+                      showSpinner={getAccountButtonSpinner()}
+                      showNotificationBubble={showFriendsNotificationBubble()}
+                      fontClass="text-em-xs"
+                    />
+                  </Button>
+                  <AccountMenu
+                    class={cn(
+                      // group variants: only the menu is tested against these
+                      // selectors, unlike descendant (`**:`) variants
+                      !isFocusMode() &&
+                        "group-hover/account-menu:pointer-events-auto group-hover/account-menu:opacity-100",
+                      "group-has-focus-visible/account-menu:pointer-events-auto group-has-focus-visible/account-menu:opacity-100",
+                      getAccountMenuOpen() && "pointer-events-auto opacity-100",
+                    )}
+                    showFriendsNotificationBubble={showFriendsNotificationBubble()}
                   />
-                </Button>
-                <AccountMenu
-                  class={cn(
-                    // group variants: only the menu is tested against these
-                    // selectors, unlike descendant (`**:`) variants
-                    !isFocusMode() &&
-                      "group-hover/account-menu:pointer-events-auto group-hover/account-menu:opacity-100",
-                    "group-has-focus-visible/account-menu:pointer-events-auto group-has-focus-visible/account-menu:opacity-100",
-                    getAccountMenuOpen() && "pointer-events-auto opacity-100",
-                  )}
-                  showFriendsNotificationBubble={showFriendsNotificationBubble()}
-                />
-              </div>
-              <div class="relative">
-                <AccountXpBar />
-              </div>
-            </Anime>
-          )}
-        </Show>
-      </AnimePresence>
+                </div>
+                <div class="relative">
+                  <AccountXpBar />
+                </div>
+              </Anime>
+            )}
+          </Show>
+        </AnimePresence>
+      </Show>
     </nav>
   );
 }

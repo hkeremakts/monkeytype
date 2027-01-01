@@ -1,5 +1,6 @@
 import { onCleanup } from "solid-js";
 
+import { siteName } from "../constants/site";
 import { setIsScreenshotting } from "../states/core";
 import { hideLoaderBar, showLoaderBar } from "../states/loader-bar";
 import {
@@ -74,7 +75,7 @@ export async function captureAndDownload(): Promise<void> {
     if (data === null) return;
 
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const filename = `monkeytype-result-${timestamp}.png`;
+    const filename = `${siteName.toLowerCase()}-result-${timestamp}.png`;
 
     downloadFile({ data, filename });
 

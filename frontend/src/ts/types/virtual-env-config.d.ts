@@ -1,6 +1,9 @@
 export type EnvConfig = {
   backendUrl: string;
   isDevelopment: boolean;
+  /** See constants/site.ts */
+  isStandalone: boolean;
+  siteName: string;
   clientVersion: string;
   recaptchaSiteKey: string;
   quickLoginEmail: string | undefined;

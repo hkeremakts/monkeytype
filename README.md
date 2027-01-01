@@ -1,5 +1,5 @@
 > [!NOTE]
-> This is a modified copy of [Monkeytype](https://github.com/monkeytypegame/monkeytype), not the official version. Changes, December 2026: a finger guide (two hands over the keymap that show which finger presses the next key) and a Turkish Q ISO layout. Like the original, it is licensed under the [GPL-3.0](./LICENSE).
+> This is a modified copy of [Monkeytype](https://github.com/monkeytypegame/monkeytype), not the official version. Changes, December 2026: a finger guide (two hands over the keymap that show which finger presses the next key) and a Turkish Q ISO layout. The branch `fingertype` also has a build without a server, accounts, ads and tracking (`npx vite build --mode standalone` in `frontend`), used for [hkeremakts/fingertype](https://github.com/hkeremakts/fingertype). Like the original, it is licensed under the [GPL-3.0](./LICENSE).
 
 [![](https://github.com/monkeytypegame/monkeytype/blob/master/frontend/static/images/githubbanner2.png?raw=true)](https://monkeytype.com/)
 <br />

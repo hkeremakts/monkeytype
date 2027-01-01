@@ -5,6 +5,7 @@ import { Result } from "@monkeytype/schemas/results";
 import { RankAndCount } from "@monkeytype/schemas/users";
 import { roundTo2 } from "@monkeytype/util/numbers";
 import { animate, AnimationParams } from "animejs";
+import { siteName } from "../constants/site";
 import { ElementWithUtils } from "./dom";
 import { isDevEnvironment } from "./env";
 
@@ -429,7 +430,7 @@ export function updateTitle(title?: string): void {
   const local = isDevEnvironment() ? "localhost - " : "";
 
   if (title === undefined || title === "") {
-    document.title = `${local}Monkeytype | A minimalistic, customizable typing test`;
+    document.title = `${local}${siteName} | A minimalistic, customizable typing test`;
   } else {
     document.title = local + title;
   }

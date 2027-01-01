@@ -4,6 +4,7 @@ import { JSXElement, Match, onMount, Show, Switch } from "solid-js";
 
 import { isAuthenticated } from "../../../../auth/state";
 import { getConfig } from "../../../../config/store";
+import { isStandalone, siteName } from "../../../../constants/site";
 import { useRefWithUtils } from "../../../../hooks/useRefWithUtils";
 import { getUserData } from "../../../../queries/user";
 import { getAdBlock, getCookieBlocker } from "../../../../states/ads";
@@ -30,6 +31,8 @@ import { ResultWordsHistory } from "./ResultWordsHistory";
 // clicks on these keep their own focus
 const INTERACTIVE_SELECTOR =
   'a, button, input, select, textarea, label, [contenteditable], [tabindex]:not([tabindex="-1"])';
+
+const WATERMARK = isStandalone ? siteName : "monkeytype.com";
 
 export function TestResult(props: {
   /** the result element: TestPage fades it in, and out on restart */
@@ -111,14 +114,16 @@ export function TestResult(props: {
           </div>
         )}
       </Show>
-      <ResultAds />
+      <Show when={!isStandalone}>
+        <ResultAds />
+      </Show>
     </div>
   );
 }
 
 function LoginPrompt(): JSXElement {
   return (
-    <Show when={!isAuthenticated() && !getIsScreenshotting()}>
+    <Show when={!isStandalone && !isAuthenticated() && !getIsScreenshotting()}>
       <div class="mb-4 text-center text-sub">
         <Link to="/login" tabIndex={-1}>
           Sign in
@@ -172,7 +177,7 @@ function Watermark(): JSXElement {
             </Show>
             <span>{date}</span>
             <span>|</span>
-            <span>monkeytype.com</span>
+            <span>{WATERMARK}</span>
           </div>
         );
       }}

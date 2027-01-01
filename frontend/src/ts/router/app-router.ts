@@ -11,6 +11,7 @@ import { queryClient } from "../queries";
 import { getRoutePage, getVisiblePage } from "../states/router";
 import { setFocusMode } from "../states/test";
 import type { PageName } from "./routes";
+import { siteName } from "../constants/site";
 import { updateTitle } from "../utils/misc";
 import { capitalizeFirstLetterOfEachWord } from "../utils/strings";
 import { createRouterAuth } from "./create-router-auth";
@@ -65,7 +66,7 @@ function updatePageTitle(page: PageName): void {
   if (page === "test") {
     updateTitle();
   } else {
-    updateTitle(`${capitalizeFirstLetterOfEachWord(page)} | Monkeytype`);
+    updateTitle(`${capitalizeFirstLetterOfEachWord(page)} | ${siteName}`);
   }
 }
 

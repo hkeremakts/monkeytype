@@ -5,6 +5,7 @@ import { playTimeWarning, previewClick, previewError } from "../../../audio";
 import { isAuthenticated } from "../../../auth/state";
 import { resetConfig } from "../../../config/lifecycle";
 import { getConfig } from "../../../config/store";
+import { isStandalone } from "../../../constants/site";
 import { createLocalStorageSignal } from "../../../hooks/createLocalStorageSignal";
 import { isCustomBackgroundLoaded } from "../../../states/custom-background";
 import { showModal } from "../../../states/modals";
@@ -184,28 +185,32 @@ export function SettingsPage(): JSXElement {
           <SearchableAutoSetting key="showOutOfFocusWarning" />
           <SearchableAutoSetting key="capsLockWarning" />
           <SearchableAutoSetting key="showAverage" />
-          <SearchableAutoSetting key="ads" />
+          <Show when={!isStandalone}>
+            <SearchableAutoSetting key="ads" />
+          </Show>
         </Section>
         <Section title="danger zone">
           <ImportExport />
-          <SearchableSetting
-            key="cookies"
-            title="update cookie preferences"
-            description="If you changed your mind about which cookies you consent to, you can change your preferences here."
-            fa={{
-              icon: "fa-cookie-bite",
-            }}
-            inputs={
-              <Button
-                class="w-full"
-                onClick={() => {
-                  showModal("Cookies");
-                }}
-              >
-                open
-              </Button>
-            }
-          />
+          <Show when={!isStandalone}>
+            <SearchableSetting
+              key="cookies"
+              title="update cookie preferences"
+              description="If you changed your mind about which cookies you consent to, you can change your preferences here."
+              fa={{
+                icon: "fa-cookie-bite",
+              }}
+              inputs={
+                <Button
+                  class="w-full"
+                  onClick={() => {
+                    showModal("Cookies");
+                  }}
+                >
+                  open
+                </Button>
+              }
+            />
+          </Show>
           <SearchableSetting
             key="theRest"
             title="the rest"
@@ -277,7 +282,7 @@ function AccountSettingsNotice(): JSXElement {
     fallback: false,
   });
   return (
-    <Show when={!dismissed()}>
+    <Show when={!isStandalone && !dismissed()}>
       <div
         class={cn(
           "grid grid-cols-[auto_1fr] items-center gap-4 rounded px-4 py-4 ring-4 ring-sub-alt md:grid-cols-[auto_1fr_auto] md:gap-8",

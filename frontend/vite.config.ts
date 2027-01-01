@@ -19,6 +19,7 @@ import { minifyJson } from "./vite-plugins/minify-json";
 import { versionFile } from "./vite-plugins/version-file";
 import { oxlintChecker } from "./vite-plugins/oxlint-checker";
 import { injectPreload } from "./vite-plugins/inject-preload";
+import { standalone } from "./vite-plugins/standalone";
 import Inspect from "vite-plugin-inspect";
 import { ViteMinifyPlugin } from "vite-plugin-minify";
 import { VitePWA } from "vite-plugin-pwa";
@@ -28,6 +29,9 @@ import solidPlugin from "vite-plugin-solid";
 import devtools from "solid-devtools/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { workspacePackagesAlias } from "./vite-plugins/workspace-packages";
+
+/** `vite build --mode standalone`: see vite-plugins/standalone.ts */
+const STANDALONE_NAME = "fingertype";
 
 function getFontsConfig(): string {
   return `\n${Object.keys(Fonts)
@@ -88,17 +92,24 @@ function sassList(values) {
 
 function getPlugins({
   isDevelopment,
+  isStandalone,
   env,
   useSentry,
 }: {
   isDevelopment: boolean;
+  isStandalone: boolean;
   env: Record<string, string>;
   useSentry: boolean;
 }): PluginOption[] {
   const clientVersion = getClientVersion(isDevelopment);
 
   const plugins: PluginOption[] = [
-    envConfig({ isDevelopment, clientVersion, env }),
+    envConfig({
+      isDevelopment,
+      standaloneName: isStandalone ? STANDALONE_NAME : undefined,
+      clientVersion,
+      env,
+    }),
     languageHashes({ skip: isDevelopment }),
     injectHTML() as PluginOption,
     tailwindcss(),
@@ -116,6 +127,15 @@ function getPlugins({
       overlay: isDevelopment,
     }),
     Inspect(),
+  ];
+
+  const standalonePlugins: PluginOption[] = [
+    standalone({ siteName: STANDALONE_NAME }),
+    fontPreview(),
+    fontawesomeSubset(),
+    ViteMinifyPlugin(),
+    injectPreload(),
+    minifyJson(),
   ];
 
   const prodPlugins: PluginOption[] = [
@@ -191,15 +211,21 @@ function getPlugins({
     minifyJson(),
   ];
 
-  return [...plugins, ...(isDevelopment ? devPlugins : prodPlugins)].filter(
-    (it) => it !== null,
-  );
+  const modePlugins = isStandalone
+    ? standalonePlugins
+    : isDevelopment
+      ? devPlugins
+      : prodPlugins;
+
+  return [...plugins, ...modePlugins].filter((it) => it !== null);
 }
 
 function getBuildOptions({
   enableSourceMaps,
+  isStandalone,
 }: {
   enableSourceMaps: boolean;
+  isStandalone: boolean;
 }): BuildEnvironmentOptions {
   return {
     sourcemap: enableSourceMaps,
@@ -209,11 +235,15 @@ function getBuildOptions({
     rolldownOptions: {
       input: {
         monkeytype: path.resolve(__dirname, "src/index.html"),
-        email: path.resolve(__dirname, "src/email-handler.html"),
-        privacy: path.resolve(__dirname, "src/privacy-policy.html"),
-        security: path.resolve(__dirname, "src/security-policy.html"),
-        terms: path.resolve(__dirname, "src/terms-of-service.html"),
-        404: path.resolve(__dirname, "src/404.html"),
+        ...(isStandalone
+          ? {}
+          : {
+              email: path.resolve(__dirname, "src/email-handler.html"),
+              privacy: path.resolve(__dirname, "src/privacy-policy.html"),
+              security: path.resolve(__dirname, "src/security-policy.html"),
+              terms: path.resolve(__dirname, "src/terms-of-service.html"),
+              404: path.resolve(__dirname, "src/404.html"),
+            }),
       },
       output: {
         assetFileNames: (assetInfo) => {
@@ -330,9 +360,10 @@ function getCssOptions({
 export default defineConfig(({ mode }): UserConfig => {
   const env = loadEnv(mode, process.cwd(), "");
   const useSentry = env["SENTRY"] !== undefined;
-  const isDevelopment = mode !== "production";
+  const isStandalone = mode === "standalone";
+  const isDevelopment = mode !== "production" && !isStandalone;
 
-  if (!isDevelopment) {
+  if (!isDevelopment && !isStandalone) {
     if (env["RECAPTCHA_SITE_KEY"] === undefined) {
       throw new Error(`${mode}: RECAPTCHA_SITE_KEY is not defined`);
     }
@@ -342,8 +373,13 @@ export default defineConfig(({ mode }): UserConfig => {
   }
 
   return {
-    plugins: getPlugins({ isDevelopment, useSentry: useSentry, env }),
-    build: getBuildOptions({ enableSourceMaps: useSentry }),
+    plugins: getPlugins({
+      isDevelopment,
+      isStandalone,
+      useSentry: useSentry,
+      env,
+    }),
+    build: getBuildOptions({ enableSourceMaps: useSentry, isStandalone }),
     css: getCssOptions({ isDevelopment }),
     server: {
       open: env["SERVER_OPEN"] !== "false",
@@ -353,7 +389,7 @@ export default defineConfig(({ mode }): UserConfig => {
     resolve: {
       alias: [
         ...workspacePackagesAlias,
-        ...(isDevelopment
+        ...(isDevelopment || isStandalone
           ? []
           : [
               {
