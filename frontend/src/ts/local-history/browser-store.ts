@@ -31,6 +31,7 @@ async function openHistoryStore(): Promise<HistoryStore> {
   return {
     getResults: async () => db.getAll("results"),
     getCharts: async () => db.getAll("charts"),
+    getChartIds: async () => db.getAllKeys("charts"),
     getChart: async (resultId) => db.get("charts", resultId),
 
     putResults: async (results, charts) => {

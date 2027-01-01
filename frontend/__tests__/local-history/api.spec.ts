@@ -13,7 +13,11 @@ import { getDefaultConfig } from "../../src/ts/constants/default-config";
 import defaultResultFilters from "../../src/ts/constants/default-result-filters";
 import { createLocalApi } from "../../src/ts/local-history/api";
 import { HistoryStore } from "../../src/ts/local-history/store";
-import { completedEvent, memoryStore } from "../__harness__/local-history";
+import {
+  completedEvent,
+  localResult,
+  memoryStore,
+} from "../__harness__/local-history";
 
 describe("local history api", () => {
   let store: HistoryStore;
@@ -154,6 +158,22 @@ describe("local history api", () => {
         streak: 2,
       });
       expect((await getUser()).streak).toMatchObject({ length: 2 });
+    });
+
+    it("marks a test without a chart, and can still list it", async () => {
+      const { insertedId } = await save({ timestamp: 2 });
+      const { keyConsistency: _, ...fromCsv } = localResult({ timestamp: 1 });
+      await store.putResults([fromCsv], []);
+
+      const response = await api.results.get();
+
+      const schema = contract.results.get.responses[200];
+      expect(schema.safeParse(response.body).error).toBeUndefined();
+      const [withChart, without] = await getResults();
+      expect(withChart?._id).toBe(insertedId);
+      expect(withChart).not.toHaveProperty("chartData");
+      // what the table takes as: there is no chart to open
+      expect(without).toHaveProperty("chartData", "toolong");
     });
 
     it("doesn't find a test that isn't there", async () => {

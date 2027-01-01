@@ -3,6 +3,7 @@
 import { FavoriteQuotes } from "@monkeytype/schemas/users";
 import { z, ZodTypeDef } from "zod";
 
+import { parseResultsCsv } from "./csv";
 import {
   ChartEntry,
   ChartEntrySchema,
@@ -41,6 +42,10 @@ export async function toHistoryFile(store: HistoryStore): Promise<string> {
 }
 
 function parseFile(content: string): HistoryFile {
+  const results = parseResultsCsv(content);
+  if (results !== undefined) {
+    return { type: FILE_TYPE, version: 1, results, charts: [], library: {} };
+  }
   try {
     return HistoryFileSchema.parse(JSON.parse(content));
   } catch (e) {
@@ -73,7 +78,10 @@ function addFavorites(to: FavoriteQuotes, from: FavoriteQuotes): void {
   }
 }
 
-/** Adds what is in the file to the store; what the store has already stays. */
+/**
+ * Adds what is in the file to the store; what the store has already stays.
+ * Takes files from `toHistoryFile` and monkeytype's results.csv.
+ */
 export async function readHistoryFile(
   store: HistoryStore,
   content: string,

@@ -24,7 +24,9 @@ export function AboutPage(): JSXElement {
           Every finished test is added to your history, which shows your
           personal bests, averages and progress. Each browser has its own
           history, and clearing the browser&apos;s data deletes it. You can save
-          it to a file there, and load that file in another browser.
+          it to a file there, and load that file in another browser. Tests from
+          Monkeytype can be added too: load the results.csv that its account
+          page exports.
         </p>
       </section>
       <section>

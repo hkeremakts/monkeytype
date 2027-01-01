@@ -213,7 +213,9 @@ function getColumns<M extends Mode>({
               aria-label={
                 hasChart
                   ? "View graph"
-                  : "Graph history is not available for long tests"
+                  : info.row.original.testDuration <= 122
+                    ? "This test was saved without a graph"
+                    : "Graph history is not available for long tests"
               }
             >
               <Button

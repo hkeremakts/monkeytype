@@ -125,6 +125,10 @@ function HistoryFile(): JSXElement {
       />
       <Button
         text="load a file"
+        balloon={{
+          text: "from this site, or monkeytype's results.csv",
+          position: "up-right",
+        }}
         fa={{ icon: "fa-file-import", fixedWidth: true }}
         disabled={isBusy()}
         onClick={() => input.click()}
@@ -132,7 +136,7 @@ function HistoryFile(): JSXElement {
       <input
         ref={input}
         type="file"
-        accept=".json,application/json"
+        accept=".json,.csv,application/json,text/csv"
         aria-label="history file"
         class="hidden"
         onChange={() => {

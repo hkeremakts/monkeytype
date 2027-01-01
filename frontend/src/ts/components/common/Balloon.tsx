@@ -12,7 +12,7 @@ export type BalloonProps = {
   length?: "small" | "medium" | "large" | "xlarge" | "fit";
 };
 
-type BalloonPosition = "up" | "down" | "left" | "right";
+type BalloonPosition = "up" | "up-right" | "down" | "left" | "right";
 
 type Props = ParentProps<BalloonProps> &
   Omit<JSX.HTMLAttributes<HTMLElement>, "aria-label"> & {

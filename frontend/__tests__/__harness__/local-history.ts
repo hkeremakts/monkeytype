@@ -16,6 +16,7 @@ export function memoryStore(): HistoryStore {
   return {
     getResults: async () => structuredClone([...results.values()]),
     getCharts: async () => structuredClone([...charts.values()]),
+    getChartIds: async () => [...charts.keys()],
     getChart: async (id) => structuredClone(charts.get(id)),
     putResults: async (newResults, newCharts) => {
       for (const it of structuredClone(newResults)) results.set(it._id, it);

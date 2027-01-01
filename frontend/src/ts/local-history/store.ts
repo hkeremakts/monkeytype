@@ -14,6 +14,8 @@ export const LocalResultSchema = ResultSchema.omit({
   isPb: true,
   chartData: true,
 }).extend({
+  /** missing in tests from monkeytype's results.csv */
+  keyConsistency: ResultSchema.shape.keyConsistency.optional(),
   /** decides whether it can be a personal best, which isn't saved */
   stopOnLetter: z.literal(true).optional(),
 });
@@ -56,6 +58,8 @@ export function emptyLibrary(): Library {
 export type HistoryStore = {
   getResults: () => Promise<LocalResult[]>;
   getCharts: () => Promise<ChartEntry[]>;
+  /** The ids of the results with a chart. */
+  getChartIds: () => Promise<string[]>;
   getChart: (resultId: string) => Promise<ChartEntry | undefined>;
   /** Adds the results with their charts, or replaces those with the same id. */
   putResults: (results: LocalResult[], charts: ChartEntry[]) => Promise<void>;

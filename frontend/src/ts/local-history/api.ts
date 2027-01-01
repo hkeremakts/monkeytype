@@ -133,14 +133,22 @@ export function createLocalApi(getStore: () => Promise<HistoryStore>) {
     results: {
       get: async () =>
         answer<ResultMinified[]>(async () => {
-          const results = await (await getStore()).getResults();
+          const store = await getStore();
+          const [results, chartIds] = await Promise.all([
+            store.getResults(),
+            store.getChartIds(),
+          ]);
+          const withChart = new Set(chartIds);
           const { pbIds } = getPersonalBests(results);
           return results
             .sort((a, b) => b.timestamp - a.timestamp)
             .map((it) => ({
               ...it,
+              keyConsistency: it.keyConsistency ?? 0,
               uid: localUser.uid,
               isPb: pbIds.has(it._id),
+              // the table offers no chart then
+              ...(!withChart.has(it._id) && { chartData: "toolong" }),
             }));
         }),
 
@@ -151,8 +159,10 @@ export function createLocalApi(getStore: () => Promise<HistoryStore>) {
             store.getResults(),
             store.getChart(params.resultId),
           ]);
+          const result = find(results, params.resultId);
           return {
-            ...find(results, params.resultId),
+            ...result,
+            keyConsistency: result.keyConsistency ?? 0,
             ...localUser,
             chartData: chart?.chartData ?? "toolong",
           };
