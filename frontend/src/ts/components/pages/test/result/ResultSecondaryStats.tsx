@@ -13,6 +13,7 @@ import {
 import { isAuthenticated } from "../../../../auth/state";
 import { getConfig } from "../../../../config/store";
 import { Quote } from "../../../../constants/quotes";
+import { isStandalone } from "../../../../constants/site";
 import { createTrigger } from "../../../../hooks/createTrigger";
 import { getTags } from "../../../../queries/tags";
 import {
@@ -296,7 +297,7 @@ function QuoteButtons(props: { quote: Quote }): JSXElement {
   // keyed on the details too, since restart clears stats and a repeated quote is the same object.
   // not the result - it's set before the details, so it would fetch the previous quote
   const [statsRequest] = createResource(
-    () => ({ quote: props.quote, details: resultState.details }),
+    () => !isStandalone && { quote: props.quote, details: resultState.details },
     async ({ quote }) => getQuoteStats(quote),
   );
 
@@ -334,13 +335,15 @@ function QuoteButtons(props: { quote: Quote }): JSXElement {
 
   return (
     <>
-      <Button
-        variant="text"
-        class="-my-1 p-1"
-        balloon={{ text: "Report quote" }}
-        fa={{ icon: "fa-flag", fixedWidth: true }}
-        onClick={() => showQuoteReportModal(props.quote.id)}
-      />
+      <Show when={!isStandalone}>
+        <Button
+          variant="text"
+          class="-my-1 p-1"
+          balloon={{ text: "Report quote" }}
+          fa={{ icon: "fa-flag", fixedWidth: true }}
+          onClick={() => showQuoteReportModal(props.quote.id)}
+        />
+      </Show>
       <Button
         variant="text"
         class="-my-1 p-1"
@@ -352,18 +355,20 @@ function QuoteButtons(props: { quote: Quote }): JSXElement {
         }}
         onClick={() => void toggleFavorite()}
       />
-      <Button
-        variant="text"
-        class="-my-1 p-1"
-        balloon={{ text: "Rate quote" }}
-        fa={{
-          icon: "fa-star",
-          variant: isRated() ? "solid" : "regular",
-          fixedWidth: true,
-        }}
-        text={rating()}
-        onClick={() => showQuoteRateModal(props.quote)}
-      />
+      <Show when={!isStandalone}>
+        <Button
+          variant="text"
+          class="-my-1 p-1"
+          balloon={{ text: "Rate quote" }}
+          fa={{
+            icon: "fa-star",
+            variant: isRated() ? "solid" : "regular",
+            fixedWidth: true,
+          }}
+          text={rating()}
+          onClick={() => showQuoteRateModal(props.quote)}
+        />
+      </Show>
     </>
   );
 }

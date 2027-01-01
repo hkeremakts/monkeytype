@@ -54,7 +54,7 @@ const commands: Command[] = [
     exec: (): void => {
       void navigate({ to: isAuthenticated() ? "/account" : "/login" });
     },
-    available: () => !isStandalone,
+    available: () => !isStandalone || isAuthenticated(),
   },
   withValidation({
     id: "searchProfile",

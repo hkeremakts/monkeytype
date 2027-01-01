@@ -136,6 +136,21 @@ export function Nav(): JSXElement {
         }}
       />
       <div class="grow"></div>
+      <Show when={isStandalone && getUserData() !== undefined}>
+        <Button
+          variant="text"
+          fa={{
+            icon: "fa-chart-line",
+            fixedWidth: true,
+          }}
+          balloon={{ text: "history", position: "left" }}
+          class={buttonClass()}
+          to="/account"
+          dataset={{
+            "data-nav-item": "account",
+          }}
+        />
+      </Show>
       <Show when={!isStandalone}>
         <Button
           variant="text"

@@ -17,7 +17,7 @@ const replacementDir = path.join(sourceDir, "standalone");
 const siteFilesDir = path.join(frontend, "standalone");
 
 /** Pages opened by their own address: each gets a real file on the server */
-const pages = ["about", "settings"];
+const pages = ["about", "account", "settings"];
 
 /** Copied from `static`, but only for monkeytype's own site */
 const notOurs = [
@@ -120,7 +120,7 @@ export function standalone(options: { siteName: string }): Plugin {
     },
 
     async resolveId(source, importer, resolveOptions) {
-      if (!/^\.{1,2}\//.test(source)) return null;
+      if (!/^\.{1,2}(\/|$)/.test(source)) return null;
       const resolved = await this.resolve(source, importer, {
         ...resolveOptions,
         skipSelf: true,

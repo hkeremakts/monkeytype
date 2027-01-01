@@ -14,6 +14,7 @@ import { isAuthenticated } from "../../auth/state";
 import { setConfig } from "../../config/setters";
 import { getConfig } from "../../config/store";
 import { getLanguageQuotes, Quote } from "../../constants/quotes";
+import { isStandalone } from "../../constants/site";
 import { createTrigger } from "../../hooks/createTrigger";
 import { createDebouncedEffectOn } from "../../hooks/effects";
 import {
@@ -169,18 +170,20 @@ function Item(props: {
           </div>
           <Show when={!loggedOut()}>
             <div class="flex shrink">
-              <Button
-                variant="text"
-                fa={{ icon: "fa-flag" }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  props.onReport();
-                }}
-                balloon={{
-                  text: "Report quote",
-                  position: props.isRtl ? "right" : "left",
-                }}
-              />
+              <Show when={!isStandalone}>
+                <Button
+                  variant="text"
+                  fa={{ icon: "fa-flag" }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    props.onReport();
+                  }}
+                  balloon={{
+                    text: "Report quote",
+                    position: props.isRtl ? "right" : "left",
+                  }}
+                />
+              </Show>
               <Button
                 variant="text"
                 fa={{
@@ -466,7 +469,7 @@ export function QuoteSearchModal(): JSXElement {
         <div class="flex flex-col justify-between gap-2 sm:flex-row">
           <div class="text-2xl text-sub">Quote search</div>
           <div class="grid gap-2">
-            <Show when={isAuthenticated()}>
+            <Show when={!isStandalone && isAuthenticated()}>
               <Button
                 fa={{ icon: "fa-plus" }}
                 text="Submit a quote"

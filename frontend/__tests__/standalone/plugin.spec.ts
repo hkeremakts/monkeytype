@@ -2,7 +2,11 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { getReplacements, standaloneHtml } from "../../vite-plugins/standalone";
+import {
+  getReplacements,
+  standalone,
+  standaloneHtml,
+} from "../../vite-plugins/standalone";
 
 const src = path.resolve(import.meta.dirname, "../../src");
 
@@ -11,9 +15,9 @@ function exportedNames(file: string): string[] {
   const code = readFileSync(file, "utf8");
   return [
     ...code.matchAll(
-      /^export (?:default )?(?:async )?(?:function|const|let|class) (\w+)/gm,
+      /^export (?:default )?(?:async )?(?:function|const|let|class) (\w+)|^export (default) \w+;/gm,
     ),
-  ].map((match) => match[1] as string);
+  ].map((match) => (match[1] ?? match[2]) as string);
 }
 
 describe("standalone build", () => {
@@ -44,6 +48,29 @@ describe("standalone build", () => {
       expect.arrayContaining(exportedNames(original)),
     );
   });
+
+  it.for([".", "./index", "../ape"])(
+    "replaces a file imported as %s",
+    async (source) => {
+      const original = path.join(src, "ts/ape/index.ts");
+      const resolveId = standalone({ siteName: "fingertype" })
+        .resolveId as unknown as (
+        this: { resolve: () => Promise<{ id: string }> },
+        source: string,
+        importer: string,
+        options: object,
+      ) => Promise<unknown>;
+
+      const resolved = await resolveId.call(
+        { resolve: async () => ({ id: original }) },
+        source,
+        path.join(src, "ts/ape/user.ts"),
+        {},
+      );
+
+      expect(resolved).toBe(getReplacements().get(original));
+    },
+  );
 
   describe("html", () => {
     const html = standaloneHtml(

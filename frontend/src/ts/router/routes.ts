@@ -364,7 +364,10 @@ const accountSettings = createRoute({
   staticData: { page: "accountSettings" },
   component: createRouterPage(AccountSettingsPage),
   validateSearch: AccountSettingsSearchSchema,
-  beforeLoad: ({ context }) => signedInOnly(context.auth),
+  beforeLoad: ({ context }) => {
+    serverOnly();
+    signedInOnly(context.auth);
+  },
 });
 
 const profileSearch = createRoute({
@@ -405,7 +408,10 @@ const friends = createRoute({
     },
   },
   component: createRouterPage(FriendsPage),
-  beforeLoad: ({ context }) => signedInOnly(context.auth),
+  beforeLoad: ({ context }) => {
+    serverOnly();
+    signedInOnly(context.auth);
+  },
   // blocking data
   loader: async (loader) => {
     await runRouteLoadingStep(loader, async () => {

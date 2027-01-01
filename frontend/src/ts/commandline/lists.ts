@@ -340,7 +340,7 @@ export const commands: CommandsSubgroup = {
         signOut();
       },
       available: () => {
-        return isAuthAvailable() && isAuthenticated();
+        return !isStandalone && isAuthAvailable() && isAuthenticated();
       },
     },
   ],

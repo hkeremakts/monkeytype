@@ -15,8 +15,16 @@ export function AboutPage(): JSXElement {
           {siteName} is a typing test with two hands over the keyboard on the
           screen: they show which finger presses the next key. It is a modified
           copy of Monkeytype and is not connected to it. There is no server
-          behind it: your settings stay in this browser and results are not
-          saved.
+          behind it: your settings and your tests stay in this browser.
+        </p>
+      </section>
+      <section>
+        <H3 fa={{ icon: "fa-chart-line" }} text="history" />
+        <p>
+          Every finished test is added to your history, which shows your
+          personal bests, averages and progress. Each browser has its own
+          history, and clearing the browser&apos;s data deletes it. You can save
+          it to a file there, and load that file in another browser.
         </p>
       </section>
       <section>
